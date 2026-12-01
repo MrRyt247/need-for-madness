@@ -2,10 +2,11 @@
 // above, its start, and the cars on it (the player's in white, the car the arrow points at
 // ringed, wasted cars grey, in teams each in its team's colour).
 
+import { t } from "../core/language.js";
 import { game } from "../core/state.js";
 import { loadSetting, saveSetting } from "../core/storage.js";
 import { TEAM_COLORS, teamOf } from "../net/roomCars.js";
-import { car } from "../race/racers.js";
+import { car, racers } from "../race/racers.js";
 import { track } from "../race/track.js";
 import { camera } from "../render/camera.js";
 import { rd, view } from "./view.js";
@@ -23,13 +24,18 @@ export const toggleMinimap = () => {
 
 // where it stands and how big it is at most, in the 1280 x 720 layout
 const LEFT = 20;
-const SIZE = 160;
-const MARGIN = 12;
+const SIZE = 240;
+const MARGIN = 20;
 
-const PATH = "rgba(1, 234, 255, 0.85)";
+const PATH = "#322d32";
 const OPPONENT = "#ff5a3c";
-const WASTED = "rgba(160, 160, 160, 0.8)";
+const WASTED = "#a0a0a0cc";
 
+// the speed line under the map: its height, and miles an hour per unit of a car's speed
+// (the fastest cars, at about 31, top out near 200 MPH)
+const SPEED_LINE = 32;
+const MPH_PER_SPEED = 6.59;
+const KMH_PER_MPH = 1.609344;
 // The map's axes: the start's direction (from the first path point to the second) up,
 // and to its right what is right of a car driving that way.
 const axesOfStart = () => {
@@ -69,16 +75,73 @@ const drawCar = (x, y, radius, fill) => {
   rd.fill();
 };
 
-// From top (in pixels) down, as big as it fits above bottom; too small to tell anything
-// it is left out.
+// How fast a car really moves, on the ground and in the air alike: its wheels' speeds
+// averaged (as moveWheelPoints moves it), up and down included. (racer.speed is the
+// pedals' speed, which holds still while the car flies.)
+const speedOf = (racer) => {
+  let x = 0;
+  let y = 0;
+  let z = 0;
+  for (let i = 0; i < 4; i++) {
+    x += racer.wheelSpeedX[i];
+    y += racer.wheelSpeedY[i];
+    z += racer.wheelSpeedZ[i];
+  }
+  return Math.hypot(x, y, z) / 4;
+};
+
+// The player's speed, just under the map and spread across its width, in the look of the
+// lap and wasted count (see drawStanding): labels black, values blue.
+const drawSpeed = (left, top, width) => {
+  const scale = view.scale;
+  const mph = Math.round(speedOf(racers[game.player]) * MPH_PER_SPEED);
+  const kmh = Math.round(mph * KMH_PER_MPH);
+  const pieces = [
+    { text: t("Speed"), value: false },
+    { text: String(kmh), value: true },
+    { text: "KM/H", value: false },
+    { text: String(mph), value: true },
+    { text: "MPH", value: false },
+  ];
+  rd.save();
+  rd.textAlign = "left";
+  rd.textBaseline = "middle";
+  rd.letterSpacing = "1px";
+  // the standing's size, made smaller only if it would not fit the map's width
+  let font = 11 * (view.scaleY + view.scaleX);
+  const measure = () => {
+    rd.font = `${font}px junk`;
+    for (const piece of pieces) {
+      piece.width = rd.measureText(piece.text).width;
+    }
+    return pieces.reduce((sum, piece) => sum + piece.width, 0);
+  };
+  const least = 6 * scale * (pieces.length - 1);
+  let used = measure();
+  if (used + least > width) {
+    font *= (width - least) / used;
+    used = measure();
+  }
+  const gap = (width - used) / (pieces.length - 1);
+  let x = left;
+  for (const piece of pieces) {
+    rd.fillStyle = piece.value ? "#000078" : "#000000";
+    rd.fillText(piece.text, x, top + (SPEED_LINE / 2) * scale);
+    x += piece.width + gap;
+  }
+  rd.restore();
+};
+
+// From top (in pixels) down, as big as it fits above bottom with the speed line under
+// it; too small to tell anything it is left out.
 export const drawMinimap = (top, bottom) => {
   const scale = view.scale;
-  const size = Math.min(SIZE * scale, bottom - top);
+  const size = Math.min(SIZE * scale, bottom - top - SPEED_LINE * scale);
   if (!minimap.shown || track.n < 2 || size < (SIZE / 2) * scale) {
     return;
   }
   const left = LEFT * scale;
-  rd.fillStyle = "rgba(0, 20, 40, 0.45)";
+  rd.fillStyle = "rgba(10, 20, 40, 0.2)";
   rd.beginPath();
   rd.roundRect(left, top, size, size, 12 * scale);
   rd.fill();
@@ -99,7 +162,7 @@ export const drawMinimap = (top, bottom) => {
   };
 
   rd.strokeStyle = PATH;
-  rd.lineWidth = 2.5 * scale;
+  rd.lineWidth = 2 * scale;
   rd.lineJoin = "round";
   rd.beginPath();
   rd.moveTo(...toMap(track.x[0], track.z[0]));
@@ -113,7 +176,7 @@ export const drawMinimap = (top, bottom) => {
   rd.fillStyle = "#ffffff";
   rd.fillRect(startX - 3 * scale, startY - 3 * scale, 6 * scale, 6 * scale);
 
-  const radius = 3.5 * scale;
+  const radius = 3 * scale;
   for (let c = 0; c < game.carCount; c++) {
     if (c == game.player) {
       continue;
@@ -134,4 +197,6 @@ export const drawMinimap = (top, bottom) => {
   const [x, y] = toMap(car[game.player].x, car[game.player].z);
   drawCar(x, y, radius + 1.5 * scale, "#000000");
   drawCar(x, y, radius + 0.5 * scale, "#ffffff");
+
+  drawSpeed(left, top + size, size);
 };

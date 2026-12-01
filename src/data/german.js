@@ -543,6 +543,7 @@ export const GERMAN = {
   "Check Point Missed!": "Checkpoint verpasst!",
   "Wrong Way!": "Falsche Richtung!",
   Lap: "Runde",
+  Speed: "Tempo",
   Place: "Platz",
   Points: "Punkte",
   Graphics: "Grafik",
