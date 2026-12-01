@@ -29,6 +29,9 @@ export const GERMAN = {
   "In a race tap a car, or use the bar's arrows, F (nearer: Shift+F) or the right stick, nearest first; a click on the left stick lets go. Wasted cars can't be chosen. With none chosen the camera stays behind your car.":
     "Tippe im Rennen auf ein Auto oder nimm die Pfeile der Leiste, F (näher: Shift+F) oder den rechten Stick, das nächste zuerst; ein Klick auf den linken Stick lässt los. Geschrottete Autos kann man nicht wählen. Ohne Wahl bleibt die Kamera hinter deinem Auto.",
   Minimap: "Minikarte",
+  "Minimap view": "Minikarten-Ansicht",
+  "Turns with the car": "Dreht mit dem Auto",
+  Fixed: "Fest",
   "Stunts begin with the handbrake": "Stunts beginnen mit der Handbremse",
   "In the air press Space (the handbrake) first, then the arrows turn the car. Off: as in the original, an arrow pressed in the air begins a stunt.":
     "Drück in der Luft zuerst die Leertaste (die Handbremse), dann drehen die Pfeile das Auto. Aus: Wie im Original beginnt ein in der Luft gedrückter Pfeil einen Stunt.",
@@ -621,6 +624,8 @@ export const GERMAN = {
   "Other cars' sounds: off": "Geräusche der anderen: aus",
   "Minimap: on": "Minikarte: an",
   "Minimap: off": "Minikarte: aus",
+  "Minimap: turns with the car": "Minikarte: dreht mit dem Auto",
+  "Minimap: fixed": "Minikarte: fest",
   "Target camera: on": "Zielkamera: an",
   "Target camera: off": "Zielkamera: aus",
   "Classic menus and HUD: on": "Klassische Menüs und HUD: an",

@@ -22,7 +22,11 @@ import {
 } from "../render/look.js";
 import { nextStrength } from "../race/career.js";
 import { fitCanvas3D } from "../render/renderer.js";
-import { minimap, toggleMinimap } from "../ui/minimap.js";
+import {
+  minimap,
+  toggleMinimap,
+  toggleMinimapRotation,
+} from "../ui/minimap.js";
 import { buttons } from "../ui/widgets.js";
 import { pressConfirm } from "./confirm.js";
 import { talk } from "../net/voice.js";
@@ -170,6 +174,12 @@ export function onKey(action, pressed) {
   if (!pressed && action == "toggleMinimap") {
     toggleMinimap();
     announce(minimap.shown ? "Minimap: on" : "Minimap: off");
+  }
+  if (!pressed && action == "toggleMinimapRotation") {
+    toggleMinimapRotation();
+    announce(
+      minimap.rotates ? "Minimap > rotates" : "Minimap > fixed",
+    );
   }
   if (!pressed && action == "toggleAiming") {
     toggleAiming();

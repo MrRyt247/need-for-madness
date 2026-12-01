@@ -1,6 +1,7 @@
 // The minimap at the left (see drawHud), shown or hidden with G: the stage's path seen from
 // above, its start, and the cars on it (the player's in white, the car the arrow points at
-// ringed, wasted cars grey, in teams each in its team's colour).
+// ringed, wasted cars grey, in teams each in its team's colour). With J it turns with the
+// player's car, or stays fixed with the start's direction up.
 
 import { t } from "../core/language.js";
 import { game } from "../core/state.js";
@@ -11,15 +12,22 @@ import { track } from "../race/track.js";
 import { camera } from "../render/camera.js";
 import { rd, view } from "./view.js";
 
-export const minimap = { shown: false };
+// rotates: whether the map turns with the player's car (J), or stays fixed
+export const minimap = { shown: false, rotates: false };
 
 export const loadMinimap = () => {
   minimap.shown = loadSetting("minimap") == 1;
+  minimap.rotates = loadSetting("minimapRotates") == 1;
 };
 
 export const toggleMinimap = () => {
   minimap.shown = !minimap.shown;
   saveSetting("minimap", minimap.shown ? 1 : 0);
+};
+
+export const toggleMinimapRotation = () => {
+  minimap.rotates = !minimap.rotates;
+  saveSetting("minimapRotates", minimap.rotates ? 1 : 0);
 };
 
 // where it stands and how big it is at most, in the 1280 x 720 layout
@@ -34,7 +42,7 @@ const WASTED = "#a0a0a0cc";
 // the speed line under the map: its height, and miles an hour per unit of a car's speed
 // (the fastest cars, at about 31, top out near 200 MPH)
 const SPEED_LINE = 32;
-const MPH_PER_SPEED = 6.59;
+const MPH_PER_SPEED = 6.586;
 const KMH_PER_MPH = 1.609344;
 // The map's axes: the start's direction (from the first path point to the second) up,
 // and to its right what is right of a car driving that way.
@@ -66,6 +74,53 @@ const extentOfPath = (axes) => {
     top = Math.max(top, along);
   }
   return { left, right, bottom, top };
+};
+
+// The fixed map: the start's direction up, the whole path in the middle, as big as fits.
+const fixedView = (inner) => {
+  const axes = axesOfStart();
+  const extent = extentOfPath(axes);
+  return {
+    axes,
+    middleAcross: (extent.left + extent.right) / 2,
+    middleAlong: (extent.bottom + extent.top) / 2,
+    zoom:
+      inner /
+      Math.max(extent.right - extent.left, extent.top - extent.bottom, 1),
+  };
+};
+
+// The map turning with the player's car: where it heads up, the car in the middle, as big
+// as the fixed map unless the path would reach beyond the map's edges, then smaller.
+// Where it heads is the camera's heading (see swingCameraHeading in race/physics.js): the
+// way it really moves, held while it is slow or in the air, not swung round by a spin.
+const headingUpView = (inner) => {
+  const player = car[game.player];
+  // (a heading h points along (-sin h, cos h), see gripGround in race/physics.js)
+  const heading = (racers[game.player].cameraHeading * Math.PI) / 180;
+  const forward = { x: -Math.sin(heading), z: Math.cos(heading) };
+  const axes = { forward, right: { x: -forward.z, z: forward.x } };
+  const { across: middleAcross, along: middleAlong } = onAxes(
+    axes,
+    player.x,
+    player.z,
+  );
+  // the path's farthest reach from the car, across or along
+  let reach = 1;
+  for (let i = 0; i < track.n; i++) {
+    const { across, along } = onAxes(axes, track.x[i], track.z[i]);
+    reach = Math.max(
+      reach,
+      Math.abs(across - middleAcross),
+      Math.abs(along - middleAlong),
+    );
+  }
+  return {
+    axes,
+    middleAcross,
+    middleAlong,
+    zoom: Math.min(fixedView(inner).zoom, inner / 2 / reach),
+  };
 };
 
 const drawCar = (x, y, radius, fill) => {
@@ -146,13 +201,10 @@ export const drawMinimap = (top, bottom) => {
   rd.roundRect(left, top, size, size, 12 * scale);
   rd.fill();
 
-  const axes = axesOfStart();
-  const extent = extentOfPath(axes);
   const inner = size - 2 * MARGIN * scale;
-  const zoom =
-    inner / Math.max(extent.right - extent.left, extent.top - extent.bottom, 1);
-  const middleAcross = (extent.left + extent.right) / 2;
-  const middleAlong = (extent.bottom + extent.top) / 2;
+  const { axes, middleAcross, middleAlong, zoom } = minimap.rotates
+    ? headingUpView(inner)
+    : fixedView(inner);
   const toMap = (x, z) => {
     const { across, along } = onAxes(axes, x, z);
     return [
@@ -161,6 +213,11 @@ export const drawMinimap = (top, bottom) => {
     ];
   };
 
+  // (cars off the path may lie beyond the map: they are cut off at its edge)
+  rd.save();
+  rd.beginPath();
+  rd.roundRect(left, top, size, size, 12 * scale);
+  rd.clip();
   rd.strokeStyle = PATH;
   rd.lineWidth = 2 * scale;
   rd.lineJoin = "round";
@@ -197,6 +254,7 @@ export const drawMinimap = (top, bottom) => {
   const [x, y] = toMap(car[game.player].x, car[game.player].z);
   drawCar(x, y, radius + 1.5 * scale, "#000000");
   drawCar(x, y, radius + 0.5 * scale, "#ffffff");
+  rd.restore();
 
   drawSpeed(left, top + size, size);
 };

@@ -18,6 +18,7 @@ const ACTIONS = {
   88: "lookBackRight", // X: ... or to the right
   86: "nextCamera", // V: the camera, in races
   71: "toggleMinimap", // G: the minimap in races
+  74: "toggleMinimapRotation", // J: the minimap rotates or fixed
   84: "toggleAiming", // T: the camera behind the car turning to a car chosen
   70: "lockNext", // F: the car it turns to, the next farther one (Shift: nearer), then none
   78: "muteSound", // N
