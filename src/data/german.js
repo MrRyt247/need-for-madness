@@ -19,6 +19,8 @@ export const GERMAN = {
 
   // the options
   Back: "Zurück",
+  "Option groups": "Optionsbereiche",
+  Gameplay: "Spielablauf",
   Language: "Sprache",
   "Game language": "Spielsprache",
   Look: "Aussehen",

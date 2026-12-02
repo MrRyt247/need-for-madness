@@ -219,10 +219,10 @@
         box-sizing: border-box;
         width: 100%;
         min-height: 44px;
-        padding: 8px 14px;
+        padding: 8px 24px;
         border: 1px solid #01eaff99;
         /* border-radius: 22px; */
-        border-radius: 3% 3.25% / 33% 67%;
+        border-radius: min(16px, 3%) min(18px, 3.25%) / 33% 67%;
         corner-shape: bevel;
         background: rgba(0, 0, 0, 0.4);
         color: #ffffff;
@@ -233,7 +233,7 @@
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='6,9 18,9 12,16' fill='%2301eaff'/%3E%3C/svg%3E");
         background-repeat: no-repeat;
         background-size: 20px;
-        background-position: right 10px center;
+        background-position: right 24px center;
         -webkit-appearance: none;
         appearance: none;
         cursor: pointer;
@@ -380,8 +380,26 @@
       }
       .view .back {
         width: auto;
-        margin-left: auto;
         padding: 8px 36px;
+        transition: transform 0.08s ease-out;
+      }
+      /* (the dark-red shadow as under the main menu's Campaign: on a wrapper, as the button's
+   corners would cut off a shadow of its own; pressed, the button moves onto its shadow) */
+      .back-press {
+        --press: calc(0.7 * var(--vh));
+        margin-left: auto;
+        filter: drop-shadow(var(--press) var(--press) 0 #771d01);
+      }
+      .back-press:has(.back:active) {
+        filter: none;
+      }
+      .view .back:active {
+        transform: translate(var(--press), var(--press));
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .view .back {
+          transition: none;
+        }
       }
       .view .row {
         display: flex;
@@ -407,12 +425,101 @@
           outline: 3px solid Highlight;
         }
       }
-      /* the options: their switches in groups side by side */
+      /* the options: the groups' tabs at the side (a fifth of the width), the chosen group's
+   switches in the rest, side by side; on a phone the tabs a row above them */
+      /* (the screen itself never scrolls: its groups fill what the heading leaves, and what
+   is too long scrolls inside them, the About's changelog in its own panel) */
+      #options[open] {
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+      }
+      #options .view-head {
+        flex: none;
+      }
       .option-groups {
+        flex: 1;
+        min-height: 0;
+        display: grid;
+        grid-template-columns: minmax(0, 0.8fr) minmax(0, 4.2fr);
+        grid-template-rows: minmax(0, 1fr);
+        gap: 16px;
+        align-items: start;
+      }
+      .option-pages {
+        align-self: stretch;
+        min-height: 0;
+        overflow-y: auto;
+      }
+      #optionsPageAbout:not([hidden]) {
+        height: 100%;
+        grid-template-rows: minmax(0, 1fr);
+      }
+      #options .about {
+        box-sizing: border-box;
+        max-height: 100%;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+      }
+      .option-pages,
+      #options .about {
+        scrollbar-color: #01eaff rgba(0, 0, 0, 0.3);
+        scrollbar-width: thin;
+      }
+      .option-tabs {
+        --press: calc(0.6 * var(--vh));
+        display: flex;
+        flex-direction: column;
+        gap: calc(1.4 * var(--vh));
+      }
+      /* (the shadow as under the main menu's buttons: on each tab's wrapper, as the button's
+   corners would cut off a shadow of its own; the chosen tab pressed down, its button moved
+   onto where its shadow was) */
+      .option-tab {
+        filter: drop-shadow(var(--press) var(--press) 0 #004a78);
+      }
+      .option-tab:has([aria-selected="true"]) {
+        filter: none;
+      }
+      .view .option-tabs [role="tab"] {
+        justify-content: center;
+        transition: transform 0.08s ease-out;
+      }
+      .view .option-tabs [aria-selected="true"] {
+        transform: translate(var(--press), var(--press));
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .view .option-tabs [role="tab"] {
+          transition: none;
+        }
+      }
+      .view .option-tabs [role="tab"]:focus-visible {
+        background: #ffffff;
+      }
+      .option-page:not([hidden]) {
         display: grid;
         grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
         gap: 16px;
         align-items: start;
+      }
+      @media (max-width: 640px) {
+        .option-groups {
+          grid-template-columns: minmax(0, 1fr);
+          grid-template-rows: auto minmax(0, 1fr);
+          gap: 12px;
+        }
+        .option-tabs {
+          flex-direction: row;
+          overflow-x: auto;
+          /* (room for the shadow, which the scrolling would cut off) */
+          padding: 0 8px 8px 0;
+        }
+        .option-tab {
+          flex: none;
+        }
+        .view .option-tabs [role="tab"] {
+          width: auto;
+        }
       }
       #options li + li {
         margin-top: 10px;
@@ -443,7 +550,7 @@
         margin: 0;
         padding: 4px 14px;
         border: none;
-        border-radius: 3% 3.5% / 33% 67%;
+        border-radius: min(8px, 3%) min(10px, 3.25%) / 33% 67%;
         background: linear-gradient(90deg, #0075d8, #299dff);
       }
       #options .volume input::-webkit-slider-thumb {
@@ -464,8 +571,8 @@
         background: linear-gradient(
           to right,
           #019dff,
-          #01eaff var(--range-progress),
-          #12130bf7 calc(var(--range-progress) + 1px)
+          #01eaff var(--range-progress, 0%),
+          #12130bf7 calc(var(--range-progress, 0%) + 1px)
         );
         border: 1px solid #040f19;
       }
@@ -1692,336 +1799,461 @@
     >
       <header class="view-head">
         <h2 id="optionsTitle">Options</h2>
-        <button type="button" id="optionsClose" class="back">Back</button>
+        <div class="back-press">
+          <button type="button" id="optionsClose" class="back">Back</button>
+        </div>
       </header>
       <div class="option-groups">
-        <section class="panel">
-          <h3 id="optionsLanguageTitle">Language</h3>
-          <ul aria-labelledby="optionsLanguageTitle">
-            <li class="name">
-              <label for="languageChosen">Game language</label
-              ><select id="languageChosen">
-                <option value="en" lang="en">English</option>
-                <option value="de" lang="de">Deutsch</option>
-              </select>
-            </li>
-          </ul>
-        </section>
-        <section class="panel">
-          <h3 id="optionsLookTitle">Look</h3>
-          <ul aria-labelledby="optionsLookTitle">
-            <li>
-              <button type="button" id="option-toggleLook" aria-pressed="false">
-                <span>Look <span class="key">L</span></span
-                ><span class="state"></span>
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                id="option-toggleClassicMenus"
-                aria-pressed="false"
-              >
-                <span>Classic menus and HUD <span class="key">U</span></span
-                ><span class="state"></span>
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                id="option-toggleSharp"
-                aria-pressed="false"
-              >
-                <span>Classic pixels <span class="key">K</span></span
-                ><span class="state"></span>
-              </button>
-            </li>
-            <li class="name">
-              <label for="graphicsChosen">Graphics</label
-              ><select id="graphicsChosen" aria-describedby="graphicsHint">
-                <option value="0">Low</option>
-                <option value="1">Medium</option>
-                <option value="2">High</option>
-                <option value="3">Ultra</option>
-              </select>
-              <p id="graphicsHint" class="hint">
-                Lower runs smoother on slow devices; higher keeps details and
-                outlines farther away.
-              </p>
-            </li>
-            <li id="fullscreenItem" hidden>
-              <button
-                type="button"
-                id="fullscreenShown"
-                aria-pressed="false"
-                aria-describedby="fullscreenHint"
-              >
-                <span>Fullscreen</span><span class="state"></span>
-              </button>
-              <p id="fullscreenHint" class="hint">
-                On a phone a touch makes the game fullscreen while this is on.
-              </p>
-            </li>
-          </ul>
-        </section>
-        <section class="panel">
-          <h3 id="optionsRaceTitle">Racing</h3>
-          <ul aria-labelledby="optionsRaceTitle">
-            <li>
-              <button
-                type="button"
-                id="option-toggleAiming"
-                aria-pressed="false"
-                aria-describedby="aimingHint"
-              >
-                <span
-                  >Camera turns to a car you choose
-                  <span class="key">T</span></span
-                ><span class="state"></span>
-              </button>
-              <p id="aimingHint" class="hint">
-                In a race tap a car, or use the bar's arrows, F (nearer:
-                Shift+F) or the right stick, nearest first; a click on the left
-                stick lets go. Wasted cars can't be chosen. With none chosen the
-                camera stays behind your car.
-              </p>
-            </li>
-            <li>
-              <button
-                type="button"
-                id="option-toggleMinimap"
-                aria-pressed="false"
-              >
-                <span>Minimap <span class="key">G</span></span
-                ><span class="state"></span>
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                id="option-toggleMinimapRotation"
-                aria-pressed="false"
-              >
-                <span>Minimap view <span class="key">J</span></span
-                ><span class="state"></span>
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                id="stuntsByKey"
-                aria-pressed="false"
-                aria-describedby="stuntsByKeyHint"
-              >
-                <span>Stunts begin with the handbrake</span
-                ><span class="state"></span>
-              </button>
-              <p id="stuntsByKeyHint" class="hint">
-                In the air press Space (the handbrake) first, then the arrows
-                turn the car. Off: as in the original, an arrow pressed in the
-                air begins a stunt.
-              </p>
-            </li>
-            <li>
-              <button
-                type="button"
-                id="ghostShown"
-                aria-pressed="false"
-                aria-describedby="ghostShownHint"
-              >
-                <span>Ghost in time attack</span><span class="state"></span>
-              </button>
-              <p id="ghostShownHint" class="hint">
-                Your fastest lap on the stage, driven again beside you on every
-                lap.
-              </p>
-            </li>
-          </ul>
-        </section>
-        <section class="panel" id="optionsTouch">
-          <h3 id="optionsTouchTitle">Touch controls</h3>
-          <ul aria-labelledby="optionsTouchTitle">
-            <li class="volume">
-              <label for="touchSize">Size</label
-              ><input
-                type="range"
-                id="touchSize"
-                min="60"
-                max="140"
-                step="10"
-              /><output id="touchSizeShown" for="touchSize"></output>
-            </li>
-            <li>
-              <button
-                type="button"
-                id="touchArrange"
-                aria-describedby="touchArrangeHint"
-              >
-                <span>Arrange the controls</span>
-              </button>
-              <p id="touchArrangeHint" class="hint">
-                Drag each control where your thumbs want it.
-              </p>
-            </li>
-          </ul>
-        </section>
-        <section class="panel">
-          <h3 id="optionsSoundTitle">Sound</h3>
-          <ul aria-labelledby="optionsSoundTitle">
-            <li>
-              <button type="button" id="option-muteSound" aria-pressed="false">
-                <span>Sound <span class="key">N</span></span
-                ><span class="state"></span>
-              </button>
-            </li>
-            <li>
-              <button type="button" id="option-muteMusic" aria-pressed="false">
-                <span>Music <span class="key">M</span></span
-                ><span class="state"></span>
-              </button>
-            </li>
-            <li>
-              <button
-                type="button"
-                id="option-otherCarSounds"
-                aria-pressed="false"
-              >
-                <span>Other cars' sounds <span class="key">O</span></span
-                ><span class="state"></span>
-              </button>
-            </li>
-            <li class="volume">
-              <label for="musicVolume">Music volume</label
-              ><input
-                type="range"
-                id="musicVolume"
-                min="0"
-                max="100"
-                step="5"
-              /><output id="musicVolumeShown" for="musicVolume"></output>
-            </li>
-            <li class="volume">
-              <label for="soundVolume">Effects volume</label
-              ><input
-                type="range"
-                id="soundVolume"
-                min="0"
-                max="100"
-                step="5"
-              /><output id="soundVolumeShown" for="soundVolume"></output>
-            </li>
-            <li class="volume">
-              <label for="otherCarsVolume">Other cars' volume</label
-              ><input
-                type="range"
-                id="otherCarsVolume"
-                min="0"
-                max="100"
-                step="5"
-                aria-describedby="otherCarsVolumeHint"
-              /><output
-                id="otherCarsVolumeShown"
-                for="otherCarsVolume"
-              ></output>
-              <p id="otherCarsVolumeHint" class="hint">
-                Of the effects volume.
-              </p>
-            </li>
-          </ul>
-        </section>
-        <section class="panel">
-          <h3 id="optionsMultiplayerTitle">Multiplayer</h3>
-          <ul aria-labelledby="optionsMultiplayerTitle">
-            <li class="name">
-              <label for="playerName">Your name</label
-              ><input
-                id="playerName"
-                maxlength="16"
-                autocomplete="nickname"
-                spellcheck="false"
-                aria-describedby="playerNameHint"
-              />
-              <p id="playerNameHint" class="hint">
-                The others in a room see it on your car.
-              </p>
-            </li>
-            <li>
-              <button
-                type="button"
-                id="voiceChat"
-                aria-pressed="false"
-                aria-describedby="voiceChatHint"
-              >
-                <span>Voice chat</span><span class="state"></span>
-              </button>
-              <p id="voiceChatHint" class="hint">
-                Voices go straight between the players' games, which so learn
-                each other's internet address.
-              </p>
-            </li>
-            <li>
-              <button
-                type="button"
-                id="voiceByVoice"
-                aria-pressed="false"
-                aria-describedby="voiceByVoiceHint"
-              >
-                <span>Talk</span><span class="state"></span>
-              </button>
-              <p id="voiceByVoiceHint" class="hint">
-                Push to talk: hold P in a race, the Talk button in the lobby. By
-                voice: the others hear you whenever you speak, your microphone
-                open all the time in a room.
-              </p>
-            </li>
-            <li class="volume">
-              <label for="voiceVolume">Voices volume</label
-              ><input
-                type="range"
-                id="voiceVolume"
-                min="0"
-                max="100"
-                step="5"
-              /><output id="voiceVolumeShown" for="voiceVolume"></output>
-            </li>
-          </ul>
-        </section>
-        <section class="panel" id="optionsOffline" hidden>
-          <h3 id="optionsOfflineTitle">Offline</h3>
-          <ul aria-labelledby="optionsOfflineTitle">
-            <li><p id="offlineReady" class="ready" role="status"></p></li>
-            <li>
-              <button
-                type="button"
-                id="offlineMusic"
-                aria-pressed="false"
-                aria-describedby="offlineMusicHint"
-              >
-                <span
-                  >Race music offline <span id="offlineMusicSize"></span></span
-                ><span class="state"></span>
-              </button>
-              <p id="offlineMusicHint" class="hint">
-                Keeps every stage's music for races without the network. Off
-                removes it again.
-              </p>
-            </li>
-            <li class="kept" id="offlineMusicProgress" hidden>
-              <progress
-                id="offlineMusicKept"
-                max="1"
-                value="0"
-                aria-labelledby="offlineMusicKeptShown"
-              ></progress>
-              <p id="offlineMusicKeptShown" role="status"></p>
-            </li>
-          </ul>
-        </section>
-        <section class="panel about">
-          <h3 id="optionsAboutTitle">About</h3>
-          <p id="gameVersion"></p>
-          <details id="changelog"><summary>What's new</summary></details>
-        </section>
+        <div
+          id="optionsTabs"
+          class="option-tabs"
+          role="tablist"
+          aria-label="Option groups"
+          aria-orientation="vertical"
+        >
+          <div class="option-tab" role="none">
+            <button
+              type="button"
+              role="tab"
+              id="optionsTabLook"
+              aria-controls="optionsPageLook"
+              aria-selected="true"
+            >
+              Look
+            </button>
+          </div>
+          <div class="option-tab" role="none">
+            <button
+              type="button"
+              role="tab"
+              id="optionsTabGameplay"
+              aria-controls="optionsPageGameplay"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Gameplay
+            </button>
+          </div>
+          <div class="option-tab" role="none">
+            <button
+              type="button"
+              role="tab"
+              id="optionsTabMultiplayer"
+              aria-controls="optionsPageMultiplayer"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Multiplayer
+            </button>
+          </div>
+          <div class="option-tab" role="none">
+            <button
+              type="button"
+              role="tab"
+              id="optionsTabAudio"
+              aria-controls="optionsPageAudio"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              Audio
+            </button>
+          </div>
+          <div class="option-tab" role="none">
+            <button
+              type="button"
+              role="tab"
+              id="optionsTabAbout"
+              aria-controls="optionsPageAbout"
+              aria-selected="false"
+              tabindex="-1"
+            >
+              About
+            </button>
+          </div>
+        </div>
+        <div class="option-pages">
+          <div
+            class="option-page"
+            role="tabpanel"
+            id="optionsPageLook"
+            aria-labelledby="optionsTabLook"
+          >
+            <section class="panel">
+              <h3 id="optionsLanguageTitle">Language</h3>
+              <ul aria-labelledby="optionsLanguageTitle">
+                <li class="name">
+                  <label for="languageChosen">Game language</label
+                  ><select id="languageChosen">
+                    <option value="en" lang="en">English</option>
+                    <option value="de" lang="de">Deutsch</option>
+                  </select>
+                </li>
+              </ul>
+            </section>
+            <section class="panel">
+              <h3 id="optionsLookTitle">Look</h3>
+              <ul aria-labelledby="optionsLookTitle">
+                <li>
+                  <button
+                    type="button"
+                    id="option-toggleLook"
+                    aria-pressed="false"
+                  >
+                    <span>Look <span class="key">L</span></span
+                    ><span class="state"></span>
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    id="option-toggleClassicMenus"
+                    aria-pressed="false"
+                  >
+                    <span>Classic menus and HUD <span class="key">U</span></span
+                    ><span class="state"></span>
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    id="option-toggleSharp"
+                    aria-pressed="false"
+                  >
+                    <span>Classic pixels <span class="key">K</span></span
+                    ><span class="state"></span>
+                  </button>
+                </li>
+                <li class="name">
+                  <label for="graphicsChosen">Graphics</label
+                  ><select id="graphicsChosen" aria-describedby="graphicsHint">
+                    <option value="0">Low</option>
+                    <option value="1">Medium</option>
+                    <option value="2">High</option>
+                    <option value="3">Ultra</option>
+                  </select>
+                  <p id="graphicsHint" class="hint">
+                    Lower runs smoother on slow devices; higher keeps details
+                    and outlines farther away.
+                  </p>
+                </li>
+                <li id="fullscreenItem" hidden>
+                  <button
+                    type="button"
+                    id="fullscreenShown"
+                    aria-pressed="false"
+                    aria-describedby="fullscreenHint"
+                  >
+                    <span>Fullscreen</span><span class="state"></span>
+                  </button>
+                  <p id="fullscreenHint" class="hint">
+                    On a phone a touch makes the game fullscreen while this is
+                    on.
+                  </p>
+                </li>
+              </ul>
+            </section>
+          </div>
+          <div
+            class="option-page"
+            role="tabpanel"
+            id="optionsPageGameplay"
+            aria-labelledby="optionsTabGameplay"
+            hidden
+          >
+            <section class="panel">
+              <h3 id="optionsRaceTitle">Racing</h3>
+              <ul aria-labelledby="optionsRaceTitle">
+                <li>
+                  <button
+                    type="button"
+                    id="option-toggleAiming"
+                    aria-pressed="false"
+                    aria-describedby="aimingHint"
+                  >
+                    <span
+                      >Camera turns to a car you choose
+                      <span class="key">T</span>
+                    </span>
+                    <span class="state"></span>
+                  </button>
+                  <p id="aimingHint" class="hint">
+                    In a race tap a car, or use the bar's arrows, F (nearer:
+                    Shift+F) or the right stick, nearest first; a click on the
+                    left stick lets go. Wasted cars can't be chosen. With none
+                    chosen the camera stays behind your car.
+                  </p>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    id="option-toggleMinimap"
+                    aria-pressed="false"
+                  >
+                    <span>Minimap <span class="key">G</span></span
+                    ><span class="state"></span>
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    id="option-toggleMinimapRotation"
+                    aria-pressed="false"
+                  >
+                    <span>Minimap view <span class="key">J</span></span
+                    ><span class="state"></span>
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    id="stuntsByKey"
+                    aria-pressed="false"
+                    aria-describedby="stuntsByKeyHint"
+                  >
+                    <span>Stunts begin with the handbrake</span
+                    ><span class="state"></span>
+                  </button>
+                  <p id="stuntsByKeyHint" class="hint">
+                    In the air press Space (the handbrake) first, then the
+                    arrows turn the car. Off: as in the original, an arrow
+                    pressed in the air begins a stunt.
+                  </p>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    id="ghostShown"
+                    aria-pressed="false"
+                    aria-describedby="ghostShownHint"
+                  >
+                    <span>Ghost in time attack</span><span class="state"></span>
+                  </button>
+                  <p id="ghostShownHint" class="hint">
+                    Your fastest lap on the stage, driven again beside you on
+                    every lap.
+                  </p>
+                </li>
+              </ul>
+            </section>
+            <section class="panel" id="optionsTouch">
+              <h3 id="optionsTouchTitle">Touch controls</h3>
+              <ul aria-labelledby="optionsTouchTitle">
+                <li class="volume">
+                  <label for="touchSize">Size</label
+                  ><input
+                    type="range"
+                    id="touchSize"
+                    min="60"
+                    max="140"
+                    step="10"
+                  /><output id="touchSizeShown" for="touchSize"></output>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    id="touchArrange"
+                    aria-describedby="touchArrangeHint"
+                  >
+                    <span>Arrange the controls</span>
+                  </button>
+                  <p id="touchArrangeHint" class="hint">
+                    Drag each control where your thumbs want it.
+                  </p>
+                </li>
+              </ul>
+            </section>
+          </div>
+          <div
+            class="option-page"
+            role="tabpanel"
+            id="optionsPageAudio"
+            aria-labelledby="optionsTabAudio"
+            hidden
+          >
+            <section class="panel">
+              <h3 id="optionsSoundTitle">Sound</h3>
+              <ul aria-labelledby="optionsSoundTitle">
+                <li>
+                  <button
+                    type="button"
+                    id="option-muteSound"
+                    aria-pressed="false"
+                  >
+                    <span>Sound <span class="key">N</span></span
+                    ><span class="state"></span>
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    id="option-muteMusic"
+                    aria-pressed="false"
+                  >
+                    <span>Music <span class="key">M</span></span
+                    ><span class="state"></span>
+                  </button>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    id="option-otherCarSounds"
+                    aria-pressed="false"
+                  >
+                    <span>Other cars' sounds <span class="key">O</span></span
+                    ><span class="state"></span>
+                  </button>
+                </li>
+                <li class="volume">
+                  <label for="musicVolume">Music volume</label
+                  ><input
+                    type="range"
+                    id="musicVolume"
+                    min="0"
+                    max="100"
+                    step="5"
+                  /><output id="musicVolumeShown" for="musicVolume"></output>
+                </li>
+                <li class="volume">
+                  <label for="soundVolume">Effects volume</label
+                  ><input
+                    type="range"
+                    id="soundVolume"
+                    min="0"
+                    max="100"
+                    step="5"
+                  /><output id="soundVolumeShown" for="soundVolume"></output>
+                </li>
+                <li class="volume">
+                  <label for="otherCarsVolume">Other cars' volume</label
+                  ><input
+                    type="range"
+                    id="otherCarsVolume"
+                    min="0"
+                    max="100"
+                    step="5"
+                    aria-describedby="otherCarsVolumeHint"
+                  /><output
+                    id="otherCarsVolumeShown"
+                    for="otherCarsVolume"
+                  ></output>
+                  <p id="otherCarsVolumeHint" class="hint">
+                    Of the effects volume.
+                  </p>
+                </li>
+              </ul>
+            </section>
+            <section class="panel" id="optionsOffline" hidden>
+              <h3 id="optionsOfflineTitle">Offline</h3>
+              <ul aria-labelledby="optionsOfflineTitle">
+                <li><p id="offlineReady" class="ready" role="status"></p></li>
+                <li>
+                  <button
+                    type="button"
+                    id="offlineMusic"
+                    aria-pressed="false"
+                    aria-describedby="offlineMusicHint"
+                  >
+                    <span
+                      >Race music offline
+                      <span id="offlineMusicSize"></span></span
+                    ><span class="state"></span>
+                  </button>
+                  <p id="offlineMusicHint" class="hint">
+                    Keeps every stage's music for races without the network. Off
+                    removes it again.
+                  </p>
+                </li>
+                <li class="kept" id="offlineMusicProgress" hidden>
+                  <progress
+                    id="offlineMusicKept"
+                    max="1"
+                    value="0"
+                    aria-labelledby="offlineMusicKeptShown"
+                  ></progress>
+                  <p id="offlineMusicKeptShown" role="status"></p>
+                </li>
+              </ul>
+            </section>
+          </div>
+          <div
+            class="option-page"
+            role="tabpanel"
+            id="optionsPageMultiplayer"
+            aria-labelledby="optionsTabMultiplayer"
+            hidden
+          >
+            <section class="panel">
+              <h3 id="optionsMultiplayerTitle">Multiplayer</h3>
+              <ul aria-labelledby="optionsMultiplayerTitle">
+                <li class="name">
+                  <label for="playerName">Your name</label
+                  ><input
+                    id="playerName"
+                    maxlength="16"
+                    autocomplete="nickname"
+                    spellcheck="false"
+                    aria-describedby="playerNameHint"
+                  />
+                  <p id="playerNameHint" class="hint">
+                    The others in a room see it on your car.
+                  </p>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    id="voiceChat"
+                    aria-pressed="false"
+                    aria-describedby="voiceChatHint"
+                  >
+                    <span>Voice chat</span><span class="state"></span>
+                  </button>
+                  <p id="voiceChatHint" class="hint">
+                    Voices go straight between the players' games, which so
+                    learn each other's internet address.
+                  </p>
+                </li>
+                <li>
+                  <button
+                    type="button"
+                    id="voiceByVoice"
+                    aria-pressed="false"
+                    aria-describedby="voiceByVoiceHint"
+                  >
+                    <span>Talk</span><span class="state"></span>
+                  </button>
+                  <p id="voiceByVoiceHint" class="hint">
+                    Push to talk: hold P in a race, the Talk button in the
+                    lobby. By voice: the others hear you whenever you speak,
+                    your microphone open all the time in a room.
+                  </p>
+                </li>
+                <li class="volume">
+                  <label for="voiceVolume">Voices volume</label
+                  ><input
+                    type="range"
+                    id="voiceVolume"
+                    min="0"
+                    max="100"
+                    step="5"
+                  /><output id="voiceVolumeShown" for="voiceVolume"></output>
+                </li>
+              </ul>
+            </section>
+          </div>
+          <div
+            class="option-page"
+            role="tabpanel"
+            id="optionsPageAbout"
+            aria-labelledby="optionsTabAbout"
+            hidden
+          >
+            <section class="panel about">
+              <h3 id="optionsAboutTitle">About</h3>
+              <p id="gameVersion"></p>
+              <details id="changelog"><summary>What's new</summary></details>
+            </section>
+          </div>
+        </div>
       </div>
     </dialog>
 
@@ -2418,7 +2650,9 @@
         <p id="multiplayerRoomLine" class="room-line" hidden>
           Room <strong id="multiplayerRoomName" class="room"></strong>
         </p>
-        <button type="button" id="multiplayerClose" class="back">Back</button>
+        <div class="back-press">
+          <button type="button" id="multiplayerClose" class="back">Back</button>
+        </div>
       </header>
       <div id="multiplayerChoose" class="choose">
         <p id="multiplayerNotice" class="notice" role="status" hidden></p>
@@ -2634,19 +2868,6 @@
       </div>
     </dialog>
 
-    <script type="text/javascript">
-      document
-        .querySelectorAll("#options .volume input")
-        .forEach(function (slider) {
-          function update() {
-            slider.style.setProperty(
-              "--range-progress",
-              slider.value + "%",
-            );
-          }
-          slider.addEventListener("input", update);
-        });
-    </script>
     <script type="module" src="/src/game.js"></script>
   </body>
 </html>

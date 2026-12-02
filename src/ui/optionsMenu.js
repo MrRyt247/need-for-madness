@@ -51,12 +51,7 @@ const SWITCHES = [
   ["toggleClassicMenus", () => look.menus, "Classic", "Modern"],
   ["toggleAiming", () => camera.aims, "On", "Off"],
   ["toggleMinimap", () => minimap.shown, "On", "Off"],
-  [
-    "toggleMinimapRotation",
-    () => minimap.rotates,
-    "Rotates",
-    "Fixed",
-  ],
+  ["toggleMinimapRotation", () => minimap.rotates, "Rotates", "Fixed"],
   ["muteSound", () => !audio.muteSound, "On", "Off"],
   ["muteMusic", () => !audio.muteMusic, "On", "Off"],
   ["otherCarSounds", () => audio.otherCars, "On", "Off"],
@@ -82,16 +77,27 @@ const VOLUMES = [
   ["voiceVolume", setVoiceVolume, () => audio.voiceVolume],
 ];
 
+// A slider given its value, and its track filled as far as that is between its ends (the
+// track's gradient reads --range-progress: a value set here fires no input event).
+const showSlider = (id, value) => {
+  const slider = document.getElementById(id);
+  slider.value = String(value);
+  const min = Number(slider.min) || 0;
+  const max = Number(slider.max) || 100;
+  const progress = ((Number(slider.value) - min) / (max - min)) * 100;
+  slider.style?.setProperty?.("--range-progress", `${progress}%`);
+};
+
 const showTouchSize = () => {
   const percent = Math.round(touchLayout.size * 100);
-  document.getElementById("touchSize").value = String(percent);
+  showSlider("touchSize", percent);
   document.getElementById("touchSizeShown").textContent = `${percent}%`;
 };
 
 const showVolumes = () => {
   for (const [id, , volume] of VOLUMES) {
     const percent = Math.round(volume() * 100);
-    document.getElementById(id).value = String(percent);
+    showSlider(id, percent);
     document.getElementById(`${id}Shown`).textContent = `${percent}%`;
   }
 };
@@ -153,8 +159,71 @@ const showChangelog = () => {
   }
 };
 
+// The groups' tabs: one group's switches shown at a time. The arrows (either way, as the
+// tabs stand in a column, or a row on a phone), Home and End move between the tabs and
+// show each one's group.
+const GROUPS = ["Look", "Gameplay", "Multiplayer", "Audio", "About"];
+
+const tabs = () =>
+  GROUPS.map((group) => document.getElementById(`optionsTab${group}`));
+
+const showTab = (chosen, focus = false) => {
+  for (const [at, tab] of tabs().entries()) {
+    const selected = tab == chosen;
+    tab.setAttribute?.("aria-selected", selected ? "true" : "false");
+    tab.tabIndex = selected ? 0 : -1;
+    document.getElementById(`optionsPage${GROUPS[at]}`).hidden = !selected;
+  }
+  if (focus) {
+    chosen.focus?.();
+  }
+};
+
+const installTabs = () => {
+  const list = document.getElementById("optionsTabs");
+  const narrow = globalThis.matchMedia?.("(max-width: 640px)");
+  const orient = () =>
+    list.setAttribute?.(
+      "aria-orientation",
+      narrow?.matches ? "horizontal" : "vertical",
+    );
+  orient();
+  narrow?.addEventListener?.("change", orient);
+  for (const tab of tabs()) {
+    tab.addEventListener("click", () => showTab(tab));
+  }
+  list.addEventListener("keydown", (event) => {
+    const all = tabs();
+    const at = all.indexOf(document.activeElement);
+    if (at < 0) {
+      return;
+    }
+    const step = {
+      ArrowDown: 1,
+      ArrowRight: 1,
+      ArrowUp: -1,
+      ArrowLeft: -1,
+    }[event.key];
+    let next;
+    if (step) {
+      next = all[(at + step + all.length) % all.length];
+    } else if (event.key == "Home") {
+      next = all[0];
+    } else if (event.key == "End") {
+      next = all[all.length - 1];
+    } else {
+      return;
+    }
+    event.preventDefault();
+    // (kept from the game's own keys, which would toggle switches)
+    event.stopPropagation();
+    showTab(next, true);
+  });
+};
+
 export const installOptionsMenu = () => {
   installOffline();
+  installTabs();
   showVersion();
   showChangelog();
   // (the page and what is shown of it at once in the language chosen; a language saved
