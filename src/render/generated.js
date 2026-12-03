@@ -10,7 +10,8 @@ import { hslToRgb, rgbToHsl } from "../ui/color.js";
 import { images } from "../ui/images.js";
 import { skinOf } from "../net/roomCars.js";
 import { gl, keepDamageTexture } from "./renderer.js";
-import { paint, paintPixels, skinKey } from "./skins.js";
+import { CAR_PARTS } from "../data/carParts.js";
+import { partColors, paintPixels, skinKey } from "./skins.js";
 import {
   carModels,
   carTextures,
@@ -40,9 +41,10 @@ const clamped = () => {
 };
 
 // Makes a texture of a square image and recolours its pixels (recolor(pixels, p) for each
-// pixel at p): WebGL gives them back only through a framebuffer. Returns the texture and
-// the recoloured pixels (null when the framebuffer did not work).
-const recoloredTexture = (image, size, filtering, recolor) => {
+// pixel at p, then all(pixels) for them all): WebGL gives them back only through a
+// framebuffer. Returns the texture and the recoloured pixels (null when the framebuffer did
+// not work).
+const recoloredTexture = (image, size, filtering, recolor, all = null) => {
   const texture = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, texture);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, image);
@@ -63,6 +65,7 @@ const recoloredTexture = (image, size, filtering, recolor) => {
     for (let p = 0; p < size * size * 4; p += 4) {
       recolor(pixels, p);
     }
+    all?.(pixels);
     gl.bindTexture(gl.TEXTURE_2D, texture);
     gl.texImage2D(
       gl.TEXTURE_2D,
@@ -92,16 +95,132 @@ const isSeeThrough = (pixels, p) => pixels[p + 3] != 255;
 // The menu texture of a car type: windows light blue and see-through, the rest in the
 // skin's paint.
 const menuCarTexture = (type, skin) =>
-  recoloredTexture(carTextures[type], 256, clamped, (pixels, p) => {
-    if (isGlass(pixels, p)) {
-      pixels[p] = 92;
-      pixels[p + 1] = 155;
-      pixels[p + 2] = 184;
-      pixels[p + 3] = 200;
-    } else if (skin) {
-      pixels.set(paint(pixels[p], pixels[p + 1], pixels[p + 2], skin, type), p);
+  recoloredTexture(
+    carTextures[type],
+    TEXTURE_SIZE,
+    clamped,
+    (pixels, p) => {
+      if (isGlass(pixels, p)) {
+        pixels[p] = 92;
+        pixels[p + 1] = 155;
+        pixels[p + 2] = 184;
+        pixels[p + 3] = 200;
+      }
+    },
+    (pixels) => skin && paintPixels(pixels, skin, isGlassy, carParts(type)),
+  ).texture;
+
+// (the menu textures' windows, made see-through)
+const isGlassy = (pixels, p) => pixels[p + 3] != 255;
+
+// the car textures' size, in pixels
+const TEXTURE_SIZE = 256;
+
+// By car type, which pixels of its texture are its 1st colour's parts (1), its 2nd's (2)
+// or neither (0): its model's triangles (data/carParts.js) drawn into the texture where
+// they take it from, and a pixel out to all sides (the texture's colours run over their
+// edges, which a car shows when it is far). Made when first wanted, the model loaded.
+const partsMasks = new Map();
+
+const carParts = (type) => {
+  if (partsMasks.has(type)) {
+    return partsMasks.get(type);
+  }
+  const { uvs, ni } = carModels[type];
+  const roles = CAR_PARTS[type];
+  if (!uvs || !roles || roles.length * 3 != ni) {
+    return null;
+  }
+  const size = TEXTURE_SIZE;
+  const mask = new Uint8Array(size * size);
+  for (let k = 0; k < roles.length; k++) {
+    const role = Number(roles[k]);
+    if (role) {
+      const corners = [0, 1, 2].map((i) => [
+        uvs[k * 6 + i * 2] * size,
+        uvs[k * 6 + i * 2 + 1] * size,
+      ]);
+      fillTriangle(mask, size, corners, role);
     }
-  }).texture;
+  }
+  const edge = mask.slice();
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (edge[x + y * size]) {
+        continue;
+      }
+      for (const [dx, dy] of NEIGHBOURS) {
+        const [nx, ny] = [x + dx, y + dy];
+        const role =
+          nx >= 0 && ny >= 0 && nx < size && ny < size && edge[nx + ny * size];
+        if (role) {
+          mask[x + y * size] = role;
+          break;
+        }
+      }
+    }
+  }
+  partsMasks.set(type, mask);
+  return mask;
+};
+
+// By car type, the colours most of its texture's 1st and 2nd parts have (what the lobby's
+// palettes start from in the modern look), or null before its model and texture are in.
+const ownPartColors = new Map();
+
+export const texturePartColors = (type) => {
+  if (ownPartColors.has(type)) {
+    return ownPartColors.get(type);
+  }
+  const parts = carParts(type);
+  const image = carTextures[type];
+  if (!parts || !image?.complete || !image.naturalWidth) {
+    return null;
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = TEXTURE_SIZE;
+  canvas.height = TEXTURE_SIZE;
+  const context = canvas.getContext("2d", { willReadFrequently: true });
+  context.drawImage(image, 0, 0, TEXTURE_SIZE, TEXTURE_SIZE);
+  const { data } = context.getImageData(0, 0, TEXTURE_SIZE, TEXTURE_SIZE);
+  const colors = partColors(data, parts, isGlass);
+  ownPartColors.set(type, colors);
+  return colors;
+};
+
+const NEIGHBOURS = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+  [1, 1],
+  [-1, -1],
+  [1, -1],
+  [-1, 1],
+];
+
+// The pixels whose middles lie in the triangle (corners in pixels) set to role.
+const fillTriangle = (mask, size, [a, b, c], role) => {
+  const area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]);
+  if (Math.abs(area) < 1e-9) {
+    return;
+  }
+  const left = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0])));
+  const right = Math.min(size - 1, Math.ceil(Math.max(a[0], b[0], c[0])));
+  const top = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1])));
+  const bottom = Math.min(size - 1, Math.ceil(Math.max(a[1], b[1], c[1])));
+  for (let y = top; y <= bottom; y++) {
+    for (let x = left; x <= right; x++) {
+      const [px, py] = [x + 0.5, y + 0.5];
+      const w0 = ((b[0] - px) * (c[1] - py) - (c[0] - px) * (b[1] - py)) / area;
+      const w1 = ((c[0] - px) * (a[1] - py) - (a[0] - px) * (c[1] - py)) / area;
+      const w2 = 1 - w0 - w1;
+      if (w0 >= -0.001 && w1 >= -0.001 && w2 >= -0.001) {
+        mask[x + y * size] = role;
+      }
+    }
+  }
+};
 
 export function menuCarTextures() {
   for (let i = 0; i < CAR_TYPES; i++) {
@@ -220,7 +339,7 @@ const makeBody = (c) => {
               Uint8Array.from(model.cleanPixels),
               skin,
               isSeeThrough,
-              car[c].typ,
+              carParts(car[c].typ),
             )
           : model.cleanPixels,
     };

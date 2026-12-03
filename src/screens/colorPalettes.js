@@ -8,6 +8,8 @@
 
 import { t } from "../core/language.js";
 import { pointer } from "../input/pointer.js";
+import { texturePartColors } from "../render/generated.js";
+import { LOOK, look } from "../render/look.js";
 import { carColors } from "../render/skins.js";
 import { cssRgb, hslToRgb } from "../ui/color.js";
 import { rd, view } from "../ui/view.js";
@@ -34,7 +36,12 @@ let dragging = null;
 let wasDown = false;
 
 // The colour a palette shows: the one the car was given, else its own.
-const shownColor = (colors, k, type) => colors[k] ?? carColors(type)[k];
+// (the car's own: in the modern look what its texture's part has, in the classic its
+// model's colour)
+const shownColor = (colors, k, type) =>
+  colors[k] ??
+  (look.current == LOOK.modern ? texturePartColors(type)?.[k] : null) ??
+  carColors(type)[k];
 
 // Each part's area on the screen, in pixels, of the palette at x, y.
 const areas = (x, y) => {

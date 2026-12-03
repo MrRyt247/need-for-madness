@@ -3,7 +3,8 @@
 // modern look's paint (see src/render/skins.js): each triangle takes the role of the
 // original's polygon it lies on, found by where it lies (the models were made apart, alike
 // in shape). Writes src/data/carParts.js.
-// usage: node tools/classic/carParts.mjs
+// usage: npx vite-node tools/classic/carParts.mjs (vite-node: the car data is JSON
+// imported as Vite does)
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseRad } from "../../src/classic/rad.js";
 import { CAR_FILES } from "../../src/classic/cars.js";
@@ -66,7 +67,12 @@ const partsOf = (type) => {
     .filter((poly) => !poly.glass && poly.points.length >= 3)
     .map((poly) => ({
       points: poly.points,
-      role: poly.color.join() == first ? "1" : poly.color.join() == second ? "2" : "0",
+      role:
+        poly.color.join() == first
+          ? "1"
+          : poly.color.join() == second
+            ? "2"
+            : "0",
     }));
   const scale = scaleOf(model, "scale");
   const scaleX = scaleOf(model, "Xscale");

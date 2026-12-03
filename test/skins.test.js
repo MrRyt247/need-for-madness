@@ -1,4 +1,7 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "vitest";
+import { CAR_PARTS } from "../src/data/carParts.js";
+import { parseModel } from "../src/data/modelFormat.js";
 import { RACE_KIND, game, raceSetup } from "../src/core/state.js";
 import { carStats } from "../src/data/carStats.js";
 import {
@@ -18,6 +21,7 @@ import {
   isColors,
   isSkin,
   paint,
+  paintParts,
   paintPolygon,
   skinKey,
   skinOfKey,
@@ -189,23 +193,66 @@ test("the original's models: the polygons in the car's 1st and 2nd colour take t
   expect(paintPolygon([50, 50, 50], type, [red, red])).toBeNull();
 });
 
-test("our textures: pixels near the car's colours take the chosen ones, shaded as they were", () => {
-  const type = CAR.formula7;
-  // (its 1st colour, and a darker shade of it)
-  const [h, s, l] = carColors(type)[0];
-  const chosen = [0.6, 0.9, 0.5];
-  const painted = rgbToHsl(
-    ...paint(...hslToRgb(h, s, l - 0.15), [chosen, null], type),
+// A texture of the given pixels: [colour, its part (0, 1, 2), how many].
+const texture = (runs) => {
+  const colours = runs.flatMap(([rgb, , n]) => Array(n).fill(rgb));
+  return {
+    pixels: Uint8Array.from(colours.flatMap((rgb) => [...rgb, 255])),
+    parts: Uint8Array.from(runs.flatMap(([, part, n]) => Array(n).fill(part))),
+    at(k) {
+      return [...this.pixels.slice(k * 4, k * 4 + 3)];
+    },
+  };
+};
+
+test("our textures: each colour takes the part most of it lies in, shaded as it was, decals kept", () => {
+  const blue = [0.6, 0.9, 0.5];
+  const green = [0.33, 1, 0.45];
+  const body = [59, 179, 15];
+  const darker = hslToRgb(
+    ...rgbToHsl(...body).map((v, k) => (k == 2 ? v - 0.1 : v)),
   );
-  expect(painted[0]).toBeCloseTo(0.6, 1);
-  expect(painted[2]).toBeCloseTo(0.35, 1);
-  // tyres and other greys, and colours far from the car's, keep theirs
-  for (const kept of [
-    [40, 40, 40],
-    [30, 200, 60],
-  ]) {
-    expect(paint(...kept, [chosen, chosen], type)).toEqual(kept);
+  const lime = [193, 255, 18];
+  const flame = [255, 217, 85];
+  // (a few of the body's pixels under a triangle marked wrongly, some under none)
+  const car = texture([
+    [body, 1, 300],
+    [body, 2, 20],
+    [body, 0, 40],
+    [darker, 1, 10],
+    [lime, 2, 300],
+    [lime, 1, 20],
+    [flame, 1, 5],
+  ]);
+  paintParts(car.pixels, car.parts, [blue, null], () => false);
+  // the body, wherever it lies, takes the 1st colour; the lime is the 2nd's
+  for (const k of [0, 310, 350]) {
+    expect(car.at(k)).toEqual(hslToRgb(...blue));
   }
+  expect(rgbToHsl(...car.at(361))[2]).toBeCloseTo(0.4, 1);
+  for (const k of [400, 680]) {
+    expect(car.at(k)).toEqual(lime);
+  }
+  expect(car.at(690)).toEqual(flame);
+  paintParts(car.pixels, car.parts, [null, green], () => false);
+  for (const k of [400, 680]) {
+    expect(car.at(k)).toEqual(hslToRgb(...green));
+  }
+});
+
+test("our textures: where the 2nd colour has none of its own, the 1st's colour follows the triangles", () => {
+  // (as MAX Revenge: its parts all one brown)
+  const brown = [140, 73, 14];
+  const green = [0.33, 1, 0.45];
+  const car = texture([
+    [brown, 1, 400],
+    [brown, 2, 60],
+    [brown, 0, 50],
+  ]);
+  paintParts(car.pixels, car.parts, [null, green], () => false);
+  expect(car.at(0)).toEqual(brown);
+  expect(car.at(400)).toEqual(hslToRgb(...green));
+  expect(car.at(500)).toEqual(brown);
 });
 
 test("each car keeps the colours the player gave it, the others their own, until reset", () => {
@@ -220,4 +267,18 @@ test("each car keeps the colours the player gave it, the others their own, until
   game.carTypes[0] = 3;
   setOwnColors({ 3: [null, null] });
   expect(own.skin).toBe(0);
+});
+
+test("every car's model has its parts marked, triangle by triangle, the 1st and the 2nd colour's", () => {
+  expect(CAR_PARTS.length).toBe(carStats.names.length);
+  CAR_PARTS.forEach((roles, type) => {
+    const model = parseModel(
+      readFileSync(`public/data/3D/car${type}.r3d`, "utf8"),
+    );
+    // (a model changed since: run tools/classic/carParts.mjs again)
+    expect(roles.length, carStats.names[type]).toBe(model.triangles.length / 9);
+    expect(roles, carStats.names[type]).toMatch(/^[012]+$/);
+    expect(roles, carStats.names[type]).toContain("1");
+    expect(roles, carStats.names[type]).toContain("2");
+  });
 });

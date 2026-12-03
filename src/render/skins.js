@@ -186,12 +186,20 @@ export const paintPolygon = (rgb, type, skin) => {
   return null;
 };
 
-// Our textures have no parts marked: a pixel takes the chosen colour of the car's colour
-// it is near, its shading kept as its lightness and saturation away from that colour's.
-// A grey colour (drifter's dark grey, the police car's white) only takes greys near its
-// lightness; a coloured one, pixels near its hue.
+// Our textures: the parts (render/generated.js: a mask of the texture, each pixel 1 under
+// the 1st colour's triangles, 2 the 2nd's, 0 neither, as data/carParts.js marks them) take
+// the chosen colours. The triangles were matched to the original's polygons by where they
+// lie, a few wrongly, so colour decides: each colour of the texture belongs to the part
+// most of its pixels lie in (and only where enough lie in either). Where no colour is the
+// 2nd's (MAX Revenge's parts are all one brown), its 1st part's colour follows the
+// triangles. Each pixel keeps its shading, as its lightness and saturation away from what
+// most of its part has; one far from that (a decal) keeps its colour.
 const GREYISH = 0.15;
 const NEAR = 0.3;
+// a colour belongs to a part only where this much of it lies in the parts
+const IN_PARTS = 0.4;
+// a part's colour, to be its own, has at least this many pixels
+const SEEN = 200;
 
 const distance = ([h, s, l], [ownH, ownS, ownL]) => {
   if (ownS < GREYISH) {
@@ -210,38 +218,106 @@ const distance = ([h, s, l], [ownH, ownS, ownL]) => {
 
 const within = (part) => Math.min(Math.max(part, 0), 1);
 
-// A pixel about as near both (MAX Revenge's and Lead Oxide's two differ by one in blue)
-// is the 1st colour's: the 2nd only where it is clearly nearer.
-const CLEARLY = 0.03;
+const keyOf = (pixels, p) =>
+  (pixels[p] << 16) | (pixels[p + 1] << 8) | pixels[p + 2];
 
-export const paintPixel = (rgb, type, skin) => {
-  const hsl = rgbToHsl(...rgb);
-  const own = carColors(type);
-  const [first, second] = own.map((color) => distance(hsl, color));
-  let nearest = -1;
-  if (second < NEAR && (first >= NEAR || second + CLEARLY < first)) {
-    nearest = 1;
-  } else if (first < NEAR) {
-    nearest = 0;
+const hslOfKey = (key) =>
+  rgbToHsl((key >> 16) & 255, (key >> 8) & 255, key & 255);
+
+// Which part each colour of the texture belongs to (1, 2, else none), the colours both
+// parts share (each pixel of them in the part its triangle is), and what most of each part
+// has (as hue, saturation and lightness, null for a part with none).
+const partsOf = (pixels, parts, keep) => {
+  // by colour: its pixels outside the parts, in the 1st's, in the 2nd's
+  const votes = new Map();
+  for (let p = 0; p < pixels.length; p += 4) {
+    if (!keep(pixels, p)) {
+      const key = keyOf(pixels, p);
+      const vote = votes.get(key) ?? [0, 0, 0];
+      vote[parts[p / 4]]++;
+      votes.set(key, vote);
+    }
   }
-  if (nearest == -1 || !skin[nearest]) {
-    return rgb;
+  const roles = new Map();
+  const most = [null, null];
+  const mostCount = [0, 0];
+  for (const [key, [none, first, second]] of votes) {
+    const inParts = first + second;
+    if (inParts > 0 && inParts >= IN_PARTS * (none + inParts)) {
+      const role = first >= second ? 1 : 2;
+      roles.set(key, role);
+      if (inParts > mostCount[role - 1]) {
+        most[role - 1] = key;
+        mostCount[role - 1] = inParts;
+      }
+    }
   }
-  const [, s, l] = hsl;
-  const [, ownS, ownL] = own[nearest];
-  const [chosenH, chosenS, chosenL] = skin[nearest];
-  return hslToRgb(
-    chosenH,
-    within(ownS < GREYISH ? chosenS : (chosenS * s) / ownS),
-    within(chosenL + (l - ownL)),
-  );
+  // (a part without a colour of its own shares the colour most of its pixels have)
+  const shared = new Set();
+  for (const role of [1, 2]) {
+    if (mostCount[role - 1] < SEEN) {
+      let sharedKey = null;
+      let sharedCount = 0;
+      for (const [key, vote] of votes) {
+        if (vote[role] > sharedCount) {
+          sharedKey = key;
+          sharedCount = vote[role];
+        }
+      }
+      if (sharedKey !== null) {
+        shared.add(sharedKey);
+        most[role - 1] = sharedKey;
+      }
+    }
+  }
+  return {
+    roles,
+    shared,
+    own: most.map((key) => (key === null ? null : hslOfKey(key))),
+  };
 };
 
-// A colour of a car of the type painted with skin.
-export const paint = (r, g, b, skin, type) => {
-  if (isColors(skin)) {
-    return paintPixel([r, g, b], type, skin);
+// What most of each part of the texture has (what the lobby's palettes start from).
+export const partColors = (pixels, parts, keep) =>
+  partsOf(pixels, parts, keep).own;
+
+// Paints the pixels (RGBA) of a car's texture in place with a player's colours, by the
+// texture's parts, but where keep(pixels, p) says.
+export const paintParts = (pixels, parts, skin, keep) => {
+  const { roles, shared, own } = partsOf(pixels, parts, keep);
+  for (let p = 0; p < pixels.length; p += 4) {
+    if (keep(pixels, p)) {
+      continue;
+    }
+    const key = keyOf(pixels, p);
+    // (a shared colour: in the part its triangle is, else the one it belongs to)
+    const part = (shared.has(key) && parts[p / 4]) || roles.get(key);
+    const chosen = part && skin[part - 1];
+    const ownColor = part && own[part - 1];
+    if (!chosen || !ownColor) {
+      continue;
+    }
+    const hsl = rgbToHsl(pixels[p], pixels[p + 1], pixels[p + 2]);
+    if (distance(hsl, ownColor) >= NEAR) {
+      continue;
+    }
+    const [, s, l] = hsl;
+    const [, ownS, ownL] = ownColor;
+    const [chosenH, chosenS, chosenL] = chosen;
+    pixels.set(
+      hslToRgb(
+        chosenH,
+        within(ownS < GREYISH ? chosenS : (chosenS * s) / ownS),
+        within(chosenL + (l - ownL)),
+      ),
+      p,
+    );
   }
+  return pixels;
+};
+
+// A colour of a car painted with a preset skin.
+export const paint = (r, g, b, skin) => {
   const [, saturation, brightness] = rgbToHsb(r, g, b);
   if (skin == 0 || saturation < GREY) {
     return [r, g, b];
@@ -254,20 +330,15 @@ export const paint = (r, g, b, skin, type) => {
   );
 };
 
-// Paints the pixels (RGBA) of a car's texture in place, but where keep(pixels, p) says.
-export const paintPixels = (pixels, skin, keep, type) => {
+// Paints the pixels (RGBA) of a car's texture in place, but where keep(pixels, p) says: a
+// preset's paint, or a player's colours by the texture's parts (see paintParts).
+export const paintPixels = (pixels, skin, keep, parts) => {
+  if (isColors(skin)) {
+    return parts ? paintParts(pixels, parts, skin, keep) : pixels;
+  }
   for (let p = 0; p < pixels.length; p += 4) {
     if (!keep(pixels, p)) {
-      const [r, g, b] = paint(
-        pixels[p],
-        pixels[p + 1],
-        pixels[p + 2],
-        skin,
-        type,
-      );
-      pixels[p] = r;
-      pixels[p + 1] = g;
-      pixels[p + 2] = b;
+      pixels.set(paint(pixels[p], pixels[p + 1], pixels[p + 2], skin), p);
     }
   }
   return pixels;
