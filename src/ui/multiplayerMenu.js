@@ -204,6 +204,15 @@ const textOf = (className, text) => {
 // (the card's lines read as one: "Player 1 (host): Radical One, Ready")
 const unseen = (text) => textOf("visually-hidden", text);
 
+// A button in its wrapper, which carries its shadow and lets it be pressed onto it (see
+// .press in index.html).
+const pressable = (button) => {
+  const wrapper = document.createElement("div");
+  wrapper.className = "press";
+  wrapper.append(button);
+  return wrapper;
+};
+
 // (a car in a paint of its own says so: "Radical One in red")
 const carText = (carType, skin) =>
   skin
@@ -582,7 +591,15 @@ const hostBotItem = ({ carType, skin, team }, i) => {
   teamSelect.addEventListener("change", () =>
     chooseBotTeam(i, teamChosen(teamSelect)),
   );
-  item.append(preview, label, select, ...paint, teamLabel, teamSelect, remove);
+  item.append(
+    preview,
+    label,
+    select,
+    ...paint,
+    teamLabel,
+    teamSelect,
+    pressable(remove),
+  );
   return item;
 };
 
@@ -730,7 +747,7 @@ const listedRoomItem = ({
     textOf("race", t("{mode} on {stage}", { mode: t(mode), stage })),
     unseen(", "),
     textOf("count", counts),
-    join,
+    pressable(join),
   );
   if (racing) {
     item.append(unseen(", "), textOf("racing", t("Racing now")));

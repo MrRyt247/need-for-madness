@@ -68,6 +68,16 @@
       .replay-exit {
         right: 196px;
       }
+      /* (the Options pressed as the main menu's buttons: fixed in its corner by its wrapper,
+   whose shadow would otherwise hold the button, as a filter holds what is fixed in it) */
+      .options-press {
+        position: fixed;
+        top: 8px;
+        right: 76px;
+      }
+      .options-press > .options-button {
+        position: static;
+      }
       .replay-exit {
         background: linear-gradient(90deg, #ff3d01, #ffb401);
       }
@@ -233,7 +243,7 @@
         background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpolygon points='6,9 18,9 12,16' fill='%2301eaff'/%3E%3C/svg%3E");
         background-repeat: no-repeat;
         background-size: 20px;
-        background-position: right 24px center;
+        background-position: right min(24px, 5%) center;
         -webkit-appearance: none;
         appearance: none;
         cursor: pointer;
@@ -340,7 +350,7 @@
           max(94%, 100% - 12px) 8%,
           100% 67%,
           max(92%, 100% - 20px) 100%,
-          min(8%, 20px) 100%,
+          min(10%, 20px) 100%,
           min(6%, 12px) 92%,
           0% 33%
         );
@@ -381,25 +391,46 @@
       .view .back {
         width: auto;
         padding: 8px 36px;
-        transition: transform 0.08s ease-out;
       }
-      /* (the dark-red shadow as under the main menu's Campaign: on a wrapper, as the button's
-   corners would cut off a shadow of its own; pressed, the button moves onto its shadow) */
-      .back-press {
-        --press: calc(0.7 * var(--vh));
-        margin-left: auto;
-        filter: drop-shadow(var(--press) var(--press) 0 #771d01);
+      /* a button pressed as the main menu's: its shadow on a wrapper (the button's corners
+   would cut off a shadow of its own), the button moving onto it while pressed. The
+   shadow's colour after the button's: blue, dark red under orange, dark green under the
+   green of a Ready given, dark yellow under the Talk held; a button disabled or hidden
+   has none (nor its wrapper a place, hidden). */
+      .press {
+        --press: 5px;
+        --shade: #004a78;
+        filter: drop-shadow(var(--press) var(--press) 0 var(--shade));
       }
-      .back-press:has(.back:active) {
+      .press:has(> :is(.go, .back)) {
+        --shade: #771d01;
+      }
+      .press:has(> .go[aria-pressed="true"]) {
+        --shade: #0b4a22;
+      }
+      .press:has(> #lobbyTalk[aria-pressed="true"]) {
+        --shade: #6b4a00;
+      }
+      .press:has(> button:is(:active, :disabled)) {
         filter: none;
       }
-      .view .back:active {
+      .press:has(> [hidden]) {
+        display: none;
+      }
+      .press > button {
+        transition: transform 0.04s ease-out;
+      }
+      .press > button:active:not(:disabled) {
         transform: translate(var(--press), var(--press));
       }
       @media (prefers-reduced-motion: reduce) {
-        .view .back {
+        .press > button {
           transition: none;
         }
+      }
+      .back-press {
+        --press: calc(0.7 * var(--vh));
+        margin-left: auto;
       }
       .view .row {
         display: flex;
@@ -409,7 +440,8 @@
         flex: 1;
         min-width: 0;
       }
-      .view .row button {
+      .view .row button,
+      .view .row > .press {
         width: auto;
         flex: none;
       }
@@ -483,7 +515,7 @@
       }
       .view .option-tabs [role="tab"] {
         justify-content: center;
-        transition: transform 0.08s ease-out;
+        transition: transform 0.04s ease-out;
       }
       .view .option-tabs [aria-selected="true"] {
         transform: translate(var(--press), var(--press));
@@ -803,7 +835,7 @@
       .choose .hint {
         margin: 0 0 12px;
       }
-      .choose .panel > button {
+      .choose .panel > .press > button {
         width: 100%;
         justify-content: center;
       }
@@ -868,9 +900,11 @@
         font-size: 12px;
         font-weight: bold;
       }
-      .rooms button {
+      .rooms li > .press {
         grid-row: 1 / span 4;
         grid-column: 2;
+      }
+      .rooms button {
         min-height: 44px;
         padding: 4px 22px;
         font-size: 15px;
@@ -1056,7 +1090,7 @@
       .lobby .status:empty {
         display: none;
       }
-      .lobby .panel > button {
+      .lobby .panel > .press > button {
         width: 100%;
         justify-content: center;
         margin-top: 8px;
@@ -1528,23 +1562,20 @@
         gap: calc(1.4 * var(--vh));
         list-style: none;
         margin: 0;
-        padding: 0;
+        padding: 0 5px;
       }
+      /* (--press: how far the shadow lies, and so how far a pressed button moves onto it) */
       .main-menu li {
-        filter: drop-shadow(
-          calc(0.7 * var(--vh)) calc(0.7 * var(--vh)) 0 #780800
-        );
+        --press: calc(0.7 * var(--vh));
+        filter: drop-shadow(var(--press) var(--press) 0 #780800);
       }
       .main-menu li:has(.play) {
-        filter: drop-shadow(
-          calc(0.7 * var(--vh)) calc(0.7 * var(--vh)) 0 #771d01
-        );
+        filter: drop-shadow(var(--press) var(--press) 0 #771d01);
       }
       .main-menu li:has(#menuMultiplayer),
       .main-menu .more li {
-        filter: drop-shadow(
-          calc(0.6 * var(--vh)) calc(0.6 * var(--vh)) 0 #004a78
-        );
+        --press: calc(0.6 * var(--vh));
+        filter: drop-shadow(var(--press) var(--press) 0 #004a78);
       }
       .main-menu li.more {
         filter: none;
@@ -1556,7 +1587,7 @@
         gap: calc(1.2 * var(--vh)) calc(1.6 * var(--vh));
         width: calc(46 * var(--vh));
       }
-      .main-menu button {
+      .main-menu li button {
         width: calc(46 * var(--vh));
         min-height: max(40px, calc(6 * var(--vh)));
         padding: 0 calc(3 * var(--vh));
@@ -1577,6 +1608,7 @@
         font-family: junk, Verdana, sans-serif;
         font-size: max(18px, calc(3.4 * var(--vh)));
         cursor: pointer;
+        transition: transform 0.04s ease-out;
       }
       .main-menu .play {
         width: calc(34 * var(--vh));
@@ -1605,7 +1637,7 @@
           0% 33%
         );
       }
-      .main-menu button:hover {
+      .main-menu li button:hover {
         filter: brightness(1.15);
       }
       /* (an outline would be cut off with the corners: the focused button turns white) */
@@ -1615,7 +1647,18 @@
       }
       .main-menu li:not(.more):has(:focus-visible) {
         filter: drop-shadow(0 0 calc(0.5 * var(--vh)) #ffffff)
-          drop-shadow(calc(0.7 * var(--vh)) calc(0.7 * var(--vh)) 0 #000000);
+          drop-shadow(var(--press) var(--press) 0 #000000);
+      }
+      .main-menu li:not(.more):has(> button:active) {
+        filter: none;
+      }
+      .main-menu button:active {
+        transform: translate(var(--press), var(--press));
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .main-menu button {
+          transition: none;
+        }
       }
       @media (forced-colors: active) {
         .main-menu button {
@@ -1782,16 +1825,18 @@
         </li>
       </ul>
     </nav>
-    <button
-      type="button"
-      id="optionsButton"
-      class="options-button"
-      aria-haspopup="dialog"
-      aria-controls="options"
-      hidden
-    >
-      Options
-    </button>
+    <div class="press options-press">
+      <button
+        type="button"
+        id="optionsButton"
+        class="options-button"
+        aria-haspopup="dialog"
+        aria-controls="options"
+        hidden
+      >
+        Options
+      </button>
+    </div>
     <dialog
       id="options"
       class="menu-dialog view"
@@ -1799,7 +1844,7 @@
     >
       <header class="view-head">
         <h2 id="optionsTitle">Options</h2>
-        <div class="back-press">
+        <div class="press back-press">
           <button type="button" id="optionsClose" class="back">Back</button>
         </div>
       </header>
@@ -2650,7 +2695,7 @@
         <p id="multiplayerRoomLine" class="room-line" hidden>
           Room <strong id="multiplayerRoomName" class="room"></strong>
         </p>
-        <div class="back-press">
+        <div class="press back-press">
           <button type="button" id="multiplayerClose" class="back">Back</button>
         </div>
       </header>
@@ -2678,9 +2723,11 @@
               Open a room of your own, choose the race and invite friends with
               its code or link, or make it public.
             </p>
-            <button type="button" id="multiplayerHost" class="go">
-              Host a race
-            </button>
+            <div class="press">
+              <button type="button" id="multiplayerHost" class="go">
+                Host a race
+              </button>
+            </div>
           </section>
           <section class="panel code" aria-labelledby="multiplayerCodeTitle">
             <h3 id="multiplayerCodeTitle">Join with a code</h3>
@@ -2697,7 +2744,10 @@
                   autocomplete="off"
                   autocapitalize="none"
                   spellcheck="false"
-                /><button type="submit" class="join">Join the race</button>
+                />
+                <div class="press">
+                  <button type="submit" class="join">Join the race</button>
+                </div>
               </div>
               <p
                 id="multiplayerCodeError"
@@ -2724,7 +2774,9 @@
               class="cards"
               aria-labelledby="multiplayerBotsTitle"
             ></ul>
-            <button type="button" id="multiplayerAddBot">Add a bot</button>
+            <div class="press">
+              <button type="button" id="multiplayerAddBot">Add a bot</button>
+            </div>
           </div>
         </section>
         <section class="panel race" aria-labelledby="lobbyRaceTitle">
@@ -2732,12 +2784,10 @@
           <div id="multiplayerShare" class="share">
             <label for="multiplayerLink">Link for your guests</label>
             <div class="row">
-              <input id="multiplayerLink" readonly /><button
-                type="button"
-                id="multiplayerCopy"
-              >
-                Copy
-              </button>
+              <input id="multiplayerLink" readonly />
+              <div class="press">
+                <button type="button" id="multiplayerCopy">Copy</button>
+              </div>
             </div>
           </div>
           <div id="lobbySettings" class="settings">
@@ -2799,13 +2849,15 @@
               />
             </div>
             <div class="setting" id="lobbyCarChoice">
-              <label for="lobbyCar" id="lobbyCarLabel">Your car</label
-              ><button
-                type="button"
-                id="lobbyCar"
-                class="car-choice"
-                aria-labelledby="lobbyCarLabel lobbyCar"
-              ></button>
+              <label for="lobbyCar" id="lobbyCarLabel">Your car</label>
+              <div class="press">
+                <button
+                  type="button"
+                  id="lobbyCar"
+                  class="car-choice"
+                  aria-labelledby="lobbyCarLabel lobbyCar"
+                ></button>
+              </div>
             </div>
             <div class="setting">
               <label for="lobbySkin">Your paint</label
@@ -2825,25 +2877,40 @@
             </div>
           </div>
           <p id="multiplayerStatus" class="status" role="status"></p>
-          <button type="button" id="lobbyReady" class="go" aria-pressed="false">
-            Ready
-          </button>
-          <button type="button" id="lobbyWatch" class="go" hidden>
-            Watch the race
-          </button>
-          <button type="button" id="lobbyStart" class="go">
-            Start the race
-          </button>
-          <button
-            type="button"
-            id="lobbyTalk"
-            aria-pressed="false"
-            aria-describedby="lobbyTalkHint"
-          >
-            Talk
-          </button>
+          <div class="press">
+            <button
+              type="button"
+              id="lobbyReady"
+              class="go"
+              aria-pressed="false"
+            >
+              Ready
+            </button>
+          </div>
+          <div class="press">
+            <button type="button" id="lobbyWatch" class="go" hidden>
+              Watch the race
+            </button>
+          </div>
+          <div class="press">
+            <button type="button" id="lobbyStart" class="go">
+              Start the race
+            </button>
+          </div>
+          <div class="press">
+            <button
+              type="button"
+              id="lobbyTalk"
+              aria-pressed="false"
+              aria-describedby="lobbyTalkHint"
+            >
+              Talk
+            </button>
+          </div>
           <p id="lobbyTalkHint" class="hint"></p>
-          <button type="button" id="multiplayerLeave">Leave the room</button>
+          <div class="press">
+            <button type="button" id="multiplayerLeave">Leave the room</button>
+          </div>
         </section>
         <section class="panel chat" aria-labelledby="lobbyChatTitle">
           <h3 id="lobbyChatTitle">Chat</h3>
@@ -2861,7 +2928,10 @@
                 id="lobbyChatText"
                 maxlength="200"
                 autocomplete="off"
-              /><button type="submit">Send</button>
+              />
+              <div class="press">
+                <button type="submit">Send</button>
+              </div>
             </div>
           </form>
         </section>
