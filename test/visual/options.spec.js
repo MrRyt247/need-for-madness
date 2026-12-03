@@ -38,6 +38,8 @@ test("the name typed in the options is kept at once, though the game is left bef
   await game.advanceUntil(PHASE.mainMenu);
   await game.advance(2);
   await page.locator("#menuOptions").click();
+  // (under the options' Multiplayer tab)
+  await page.getByRole("tab", { name: "Multiplayer" }).click();
   await page.locator("#playerName").pressSequentially("Hosti");
   // (gone at once, as a phone's app swiped away: the field never loses its focus)
   await page.reload();
@@ -56,6 +58,8 @@ test("the options say the game's version, and what changed in the versions befor
   await game.advanceUntil(PHASE.mainMenu);
   await game.advance(2);
   await page.locator("#menuOptions").click();
+  // (under the options' About tab)
+  await page.getByRole("tab", { name: "About" }).click();
   const version = await page.evaluate(() => window.gameState.VERSION);
   await expect(page.locator("#gameVersion")).toHaveText(`Version ${version}`);
   const changes = page.locator("#changelog h4").first();

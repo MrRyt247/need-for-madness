@@ -53,7 +53,7 @@
           max(94%, 100% - 12px) 8%,
           100% 67%,
           max(92%, 100% - 20px) 100%,
-          min(8%, 20px) 100%,
+          min(10%, 20px) 100%,
           min(6%, 12px) 92%,
           0% 33%
         );
@@ -67,16 +67,6 @@
       .multiplayer-button,
       .replay-exit {
         right: 196px;
-      }
-      /* (the Options pressed as the main menu's buttons: fixed in its corner by its wrapper,
-   whose shadow would otherwise hold the button, as a filter holds what is fixed in it) */
-      .options-press {
-        position: fixed;
-        top: 8px;
-        right: 76px;
-      }
-      .options-press > .options-button {
-        position: static;
       }
       .replay-exit {
         background: linear-gradient(90deg, #ff3d01, #ffb401);
@@ -232,7 +222,7 @@
         padding: 8px 24px;
         border: 1px solid #01eaff99;
         /* border-radius: 22px; */
-        border-radius: min(16px, 3%) min(18px, 3.25%) / 33% 67%;
+        border-radius: min(16px, 3%) min(18px, 3.5%) / 33% 67%;
         corner-shape: bevel;
         background: rgba(0, 0, 0, 0.4);
         color: #ffffff;
@@ -582,7 +572,7 @@
         margin: 0;
         padding: 4px 14px;
         border: none;
-        border-radius: min(8px, 3%) min(10px, 3.25%) / 33% 67%;
+        border-radius: min(8px, 3%) min(10px, 3.5%) / 33% 67%;
         background: linear-gradient(90deg, #0075d8, #299dff);
       }
       #options .volume input::-webkit-slider-thumb {
@@ -835,7 +825,7 @@
       .choose .hint {
         margin: 0 0 12px;
       }
-      .choose .panel > .press > button {
+      .choose .panel > button {
         width: 100%;
         justify-content: center;
       }
@@ -900,11 +890,9 @@
         font-size: 12px;
         font-weight: bold;
       }
-      .rooms li > .press {
+      .rooms button {
         grid-row: 1 / span 4;
         grid-column: 2;
-      }
-      .rooms button {
         min-height: 44px;
         padding: 4px 22px;
         font-size: 15px;
@@ -1090,7 +1078,7 @@
       .lobby .status:empty {
         display: none;
       }
-      .lobby .panel > .press > button {
+      .lobby .panel > button {
         width: 100%;
         justify-content: center;
         margin-top: 8px;
@@ -1599,7 +1587,7 @@
           max(94%, 100% - 12px) 8%,
           100% 67%,
           max(92%, 100% - 20px) 100%,
-          min(8%, 20px) 100%,
+          min(10%, 20px) 100%,
           min(6%, 12px) 92%,
           0% 33%
         );
@@ -1632,7 +1620,7 @@
           max(94%, 100% - 12px) 8%,
           100% 67%,
           max(92%, 100% - 20px) 100%,
-          min(8%, 20px) 100%,
+          min(10%, 20px) 100%,
           min(6%, 12px) 92%,
           0% 33%
         );
@@ -1825,18 +1813,16 @@
         </li>
       </ul>
     </nav>
-    <div class="press options-press">
-      <button
-        type="button"
-        id="optionsButton"
-        class="options-button"
-        aria-haspopup="dialog"
-        aria-controls="options"
-        hidden
-      >
-        Options
-      </button>
-    </div>
+    <button
+      type="button"
+      id="optionsButton"
+      class="options-button"
+      aria-haspopup="dialog"
+      aria-controls="options"
+      hidden
+    >
+      Options
+    </button>
     <dialog
       id="options"
       class="menu-dialog view"
@@ -2723,11 +2709,9 @@
               Open a room of your own, choose the race and invite friends with
               its code or link, or make it public.
             </p>
-            <div class="press">
-              <button type="button" id="multiplayerHost" class="go">
-                Host a race
-              </button>
-            </div>
+            <button type="button" id="multiplayerHost" class="go">
+              Host a race
+            </button>
           </section>
           <section class="panel code" aria-labelledby="multiplayerCodeTitle">
             <h3 id="multiplayerCodeTitle">Join with a code</h3>
@@ -2744,10 +2728,7 @@
                   autocomplete="off"
                   autocapitalize="none"
                   spellcheck="false"
-                />
-                <div class="press">
-                  <button type="submit" class="join">Join the race</button>
-                </div>
+                /><button type="submit" class="join">Join the race</button>
               </div>
               <p
                 id="multiplayerCodeError"
@@ -2774,9 +2755,7 @@
               class="cards"
               aria-labelledby="multiplayerBotsTitle"
             ></ul>
-            <div class="press">
-              <button type="button" id="multiplayerAddBot">Add a bot</button>
-            </div>
+            <button type="button" id="multiplayerAddBot">Add a bot</button>
           </div>
         </section>
         <section class="panel race" aria-labelledby="lobbyRaceTitle">
@@ -2784,10 +2763,12 @@
           <div id="multiplayerShare" class="share">
             <label for="multiplayerLink">Link for your guests</label>
             <div class="row">
-              <input id="multiplayerLink" readonly />
-              <div class="press">
-                <button type="button" id="multiplayerCopy">Copy</button>
-              </div>
+              <input id="multiplayerLink" readonly /><button
+                type="button"
+                id="multiplayerCopy"
+              >
+                Copy
+              </button>
             </div>
           </div>
           <div id="lobbySettings" class="settings">
@@ -2849,19 +2830,13 @@
               />
             </div>
             <div class="setting" id="lobbyCarChoice">
-              <label for="lobbyCar" id="lobbyCarLabel">Your car</label>
-              <div class="press">
-                <button
-                  type="button"
-                  id="lobbyCar"
-                  class="car-choice"
-                  aria-labelledby="lobbyCarLabel lobbyCar"
-                ></button>
-              </div>
-            </div>
-            <div class="setting">
-              <label for="lobbySkin">Your paint</label
-              ><select id="lobbySkin"></select>
+              <label for="lobbyCar" id="lobbyCarLabel">Your car</label
+              ><button
+                type="button"
+                id="lobbyCar"
+                class="car-choice"
+                aria-labelledby="lobbyCarLabel lobbyCar"
+              ></button>
             </div>
             <div class="setting" id="lobbyTeamChoice">
               <label for="lobbyTeam">Your team</label
@@ -2877,40 +2852,25 @@
             </div>
           </div>
           <p id="multiplayerStatus" class="status" role="status"></p>
-          <div class="press">
-            <button
-              type="button"
-              id="lobbyReady"
-              class="go"
-              aria-pressed="false"
-            >
-              Ready
-            </button>
-          </div>
-          <div class="press">
-            <button type="button" id="lobbyWatch" class="go" hidden>
-              Watch the race
-            </button>
-          </div>
-          <div class="press">
-            <button type="button" id="lobbyStart" class="go">
-              Start the race
-            </button>
-          </div>
-          <div class="press">
-            <button
-              type="button"
-              id="lobbyTalk"
-              aria-pressed="false"
-              aria-describedby="lobbyTalkHint"
-            >
-              Talk
-            </button>
-          </div>
+          <button type="button" id="lobbyReady" class="go" aria-pressed="false">
+            Ready
+          </button>
+          <button type="button" id="lobbyWatch" class="go" hidden>
+            Watch the race
+          </button>
+          <button type="button" id="lobbyStart" class="go">
+            Start the race
+          </button>
+          <button
+            type="button"
+            id="lobbyTalk"
+            aria-pressed="false"
+            aria-describedby="lobbyTalkHint"
+          >
+            Talk
+          </button>
           <p id="lobbyTalkHint" class="hint"></p>
-          <div class="press">
-            <button type="button" id="multiplayerLeave">Leave the room</button>
-          </div>
+          <button type="button" id="multiplayerLeave">Leave the room</button>
         </section>
         <section class="panel chat" aria-labelledby="lobbyChatTitle">
           <h3 id="lobbyChatTitle">Chat</h3>
@@ -2928,10 +2888,7 @@
                 id="lobbyChatText"
                 maxlength="200"
                 autocomplete="off"
-              />
-              <div class="press">
-                <button type="submit">Send</button>
-              </div>
+              /><button type="submit">Send</button>
             </div>
           </form>
         </section>

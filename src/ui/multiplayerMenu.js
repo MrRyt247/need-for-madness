@@ -69,14 +69,14 @@ import {
 } from "../net/link.js";
 import { linkedDirectly } from "../net/direct.js";
 import { classicMenus } from "../render/look.js";
-import { SKINS } from "../render/skins.js";
+import { SKINS, isColors, skinKey } from "../render/skins.js";
 import {
   TEAM_COLORS,
   botNames,
   own,
   ownCarType,
+  setOwnColors,
   setOwnName,
-  setOwnSkin,
   setOwnTeam,
   teamsOf,
 } from "../net/roomCars.js";
@@ -189,7 +189,7 @@ const carPreview = (carType, skin) => {
   canvas.height = PREVIEW_HEIGHT;
   canvas.dataset.chosen = String(carType);
   canvas.dataset.car = String(carType);
-  canvas.dataset.skin = String(skin);
+  canvas.dataset.skin = skinKey(skin);
   canvas.setAttribute("aria-hidden", "true");
   return canvas;
 };
@@ -213,14 +213,19 @@ const pressable = (button) => {
   return wrapper;
 };
 
-// (a car in a paint of its own says so: "Radical One in red")
-const carText = (carType, skin) =>
-  skin
+// (a car in a paint of its own says so: "Radical One in red", "Radical One in its
+// player's colours")
+const carText = (carType, skin) => {
+  if (isColors(skin)) {
+    return t("{car} in own colours", { car: carStats.names[carType] });
+  }
+  return skin
     ? t("{car} in {paint}", {
         car: carStats.names[carType],
         paint: t(SKINS[skin].toLowerCase()),
       })
     : carStats.names[carType];
+};
 
 // (by PLAYER_STATUS, but in the lobby, where the card says whether the player is ready)
 const STATUS_TEXT = [
@@ -420,10 +425,6 @@ const showChoices = () => {
   const carName = carStats.names[ownCarType()];
   if (car.textContent != carName) {
     car.textContent = carName;
-  }
-  const skin = element("lobbySkin");
-  if (document.activeElement != skin && skin.value != String(own.skin)) {
-    skin.value = String(own.skin);
   }
   const name = element("lobbyName");
   if (document.activeElement != name && name.value != own.name) {
@@ -849,9 +850,6 @@ export const openMultiplayer = () => {
 let filled = false;
 const fillChoices = () => {
   filled = true;
-  element("lobbySkin").replaceChildren(
-    ...SKINS.map((name, skin) => new Option(t(name), String(skin))),
-  );
   element("lobbyMode").replaceChildren(
     ...RACE_MODE_NAMES.map((name, mode) => new Option(t(name), String(mode))),
   );
@@ -885,13 +883,20 @@ const fillChoices = () => {
   );
 };
 
-// Back from the car select the lobby sent the player to: the room told of a new car.
+// Back from the car select the lobby sent the player to: the room told of a new car or
+// new colours.
 const lobbyCarChosen = () => {
-  const { before, chosen } = menu.lobbyCar;
+  const { before, chosen, colors } = menu.lobbyCar;
   menu.lobbyCar = null;
   openMultiplayer();
   element("lobbyCar").focus();
-  if (!chosen || game.carTypes[0] == before) {
+  if (!chosen) {
+    return;
+  }
+  // (the car the room knew, in the colours it had)
+  const skinBefore = skinKey(own.colors[before] ?? 0);
+  setOwnColors(colors);
+  if (game.carTypes[0] == before && skinKey(own.skin) == skinBefore) {
     return;
   }
   saveSetting("carsel", game.carTypes[0]);
@@ -910,8 +915,14 @@ export const installMultiplayerMenu = () => {
     element("multiplayerCopy").textContent = t("Copy");
   });
   // the car select chooses the car, then the lobby is back (see lobbyCarChosen)
+  // (its palettes change a copy of the colours of every car, kept only with OK)
   element("lobbyCar").addEventListener("click", () => {
-    menu.lobbyCar = { before: game.carTypes[0], done: false, chosen: false };
+    menu.lobbyCar = {
+      before: game.carTypes[0],
+      done: false,
+      chosen: false,
+      colors: structuredClone(own.colors),
+    };
     dialog.close?.();
     openCarSelect();
   });
@@ -934,13 +945,6 @@ export const installMultiplayerMenu = () => {
     if (on && voice.byVoice != (event.target.value == "byVoice")) {
       toggleByVoice();
     }
-  });
-  element("lobbySkin").addEventListener("change", (event) => {
-    setOwnSkin(Number(event.target.value));
-    if (link.role == ROLE.host) {
-      sendPlayers();
-    }
-    tellHost();
   });
   // Talk: held, the player talks while it is down; tapped, until tapped again (screen
   // readers and Enter tap it). The mouse, a finger and the space bar hold it.

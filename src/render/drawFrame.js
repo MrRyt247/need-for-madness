@@ -34,7 +34,8 @@ import {
   frozenWanted,
   presentScreen,
 } from "../classic/screen.js";
-import { CAR_TEXTURE } from "./generated.js";
+import { CAR_TEXTURE, skinnedMenuTexture } from "./generated.js";
+import { colorsSkin } from "./skins.js";
 import { recordVideoFrame } from "./video.js";
 import {
   BLEND,
@@ -274,19 +275,22 @@ const drawGhost = () => {
 
 // floor: where the car's shadow lies, null right below its wheels; menuFloor: on the
 // classic menus' floor
+// (the lobby's car select shows each car in the colours its palettes gave it)
 const drawShowcaseCar = (floor = null, menuFloor = floor !== null) => {
   const type = game.carTypes[0];
+  const skin =
+    menu.lobbyCar && !menu.lobbyCar.done
+      ? colorsSkin(menu.lobbyCar.colors[type] ?? [null, null])
+      : 0;
   if (look.current == LOOK.classic) {
-    drawClassicCar(carModels[type], type, floor, menuFloor);
+    drawClassicCar(carModels[type], type, floor, menuFloor, skin);
     return;
   }
-  drawWheeledCar(
-    type,
-    carModels[type],
-    showcaseWheels[type],
-    carModels[type],
-    () => true,
-  );
+  const body = carModels[type];
+  const own = body.texture[0];
+  body.texture[0] = skinnedMenuTexture(type, skin);
+  drawWheeledCar(type, body, showcaseWheels[type], body, () => true);
+  body.texture[0] = own;
 };
 
 // The ground's texture repeats this often (data/3D/ground.r3d: 17 times over its 2.5

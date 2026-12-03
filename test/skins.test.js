@@ -5,11 +5,25 @@ import {
   botNames,
   cleanName,
   nameOfCar,
+  own,
+  setOwnColors,
   setRoomCars,
   skinOf,
 } from "../src/net/roomCars.js";
 import { hsbToRgb, rgbToHsb } from "../src/classic/color.js";
-import { SKINS, isSkin, paint } from "../src/render/skins.js";
+import {
+  SKINS,
+  carColors,
+  colorsSkin,
+  isColors,
+  isSkin,
+  paint,
+  paintPolygon,
+  skinKey,
+  skinOfKey,
+} from "../src/render/skins.js";
+import { CAR } from "../src/data/carStats.js";
+import { hslToRgb, rgbToHsl } from "../src/ui/hsl.js";
 
 const RED = SKINS.indexOf("Red");
 const BLUE = SKINS.indexOf("Blue");
@@ -131,4 +145,79 @@ test("a name is cut short and has no control characters or runs of spaces", () =
     "Ja n der Erste u",
   );
   expect(cleanName(42)).toBe("");
+});
+
+test("a player's own colours are a skin, kept and sent to a thousandth, both the car's own none", () => {
+  const green = [0.33, 0.8, 0.4];
+  expect(colorsSkin([green, null])).toEqual([green, null]);
+  expect(colorsSkin([[0.123456, 0.5, 0.5], null])).toEqual([
+    [0.123, 0.5, 0.5],
+    null,
+  ]);
+  expect(colorsSkin([null, null])).toBe(0);
+  expect(isSkin([green, [0, 0, 1]])).toBe(true);
+  // (what a room could be sent that no game knows is no skin)
+  for (const wrong of [
+    [null, null],
+    [green],
+    [[0.3, 2, 0.5], null],
+    [[0.3, 0.5], null],
+    [["a", 0.5, 0.5], null],
+    "0.3,0.5,0.5/-",
+  ]) {
+    expect(isSkin(wrong), JSON.stringify(wrong)).toBe(false);
+  }
+  // (the lobby's previews keep it as text, and read it back)
+  for (const skin of [0, 5, [green, null], [null, [0, 0, 1]]]) {
+    expect(skinOfKey(skinKey(skin))).toEqual(skin);
+  }
+});
+
+test("the original's models: the polygons in the car's 1st and 2nd colour take the chosen ones", () => {
+  // Mighty Eight: 1stColor(166,208,248), 2ndColor(94,159,255)
+  const red = [0, 1, 0.5];
+  const type = CAR.mightyEight;
+  expect(paintPolygon([166, 208, 248], type, [red, null])).toEqual(
+    hslToRgb(...red),
+  );
+  // (the 2nd left the car's own)
+  expect(paintPolygon([94, 159, 255], type, [red, null])).toBeNull();
+  expect(paintPolygon([94, 159, 255], type, [null, red])).toEqual(
+    hslToRgb(...red),
+  );
+  // (other parts keep theirs)
+  expect(paintPolygon([50, 50, 50], type, [red, red])).toBeNull();
+});
+
+test("our textures: pixels near the car's colours take the chosen ones, shaded as they were", () => {
+  const type = CAR.formula7;
+  // (its 1st colour, and a darker shade of it)
+  const [h, s, l] = carColors(type)[0];
+  const chosen = [0.6, 0.9, 0.5];
+  const painted = rgbToHsl(
+    ...paint(...hslToRgb(h, s, l - 0.15), [chosen, null], type),
+  );
+  expect(painted[0]).toBeCloseTo(0.6, 1);
+  expect(painted[2]).toBeCloseTo(0.35, 1);
+  // tyres and other greys, and colours far from the car's, keep theirs
+  for (const kept of [
+    [40, 40, 40],
+    [30, 200, 60],
+  ]) {
+    expect(paint(...kept, [chosen, chosen], type)).toEqual(kept);
+  }
+});
+
+test("each car keeps the colours the player gave it, the others their own, until reset", () => {
+  const red = [0, 1, 0.5];
+  game.carTypes[0] = 3;
+  setOwnColors({ 3: [red, null], 7: [null, null] });
+  expect(own.skin).toEqual([red, null]);
+  // (a car never changed, or reset, has its own: no skin of its own)
+  expect(own.colors).toEqual({ 3: [red, null] });
+  game.carTypes[0] = 7;
+  expect(own.skin).toBe(0);
+  game.carTypes[0] = 3;
+  setOwnColors({ 3: [null, null] });
+  expect(own.skin).toBe(0);
 });

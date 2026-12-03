@@ -73,7 +73,7 @@ const drawnTexts = async (page) => {
 };
 
 // (the tabs share their storage: each says its own)
-const UNNAMED = { playerName: "", carSkin: "0" };
+const UNNAMED = { playerName: "", carColors: "{}" };
 
 // A key held for two frames: a game run ahead of the other one's ticks slower than the frames
 // come (see tickMs in lockstep.js), and a key let go before a tick is never seen.
@@ -1206,7 +1206,7 @@ test("a race of the host's own while it waits for guests goes on to the car sele
   ).toBe(true);
 });
 
-// (skins: 1 red, 5 blue; see src/render/skins.js)
+// (skins: the players' own colours, the bots' 1 red, 5 blue; see src/render/skins.js)
 test("in the lobby the host chooses teams and whether team mates crash, each player its team and the host its bots', and the race has them", async ({
   context,
 }) => {
@@ -1350,6 +1350,11 @@ test("a room its host makes public is listed for everyone, joined from the list,
     .toEqual({ rooms: [] });
 });
 
+// a player's colours for a car (kept by car type): [1st, 2nd], each null (the car's own) or
+// hue, saturation, lightness
+const RED_FIRST = [[0, 1, 0.5], null];
+const BLUE_SECOND = [null, [0.6, 1, 0.5]];
+
 test("each game names the cars after their players and paints them as chosen, a name over each car the camera does not follow", async ({
   context,
 }) => {
@@ -1357,8 +1362,19 @@ test("each game names the cars after their players and paints them as chosen, a 
     context,
     "names",
     1,
-    { playerName: "Hosti", carSkin: "1" },
-    { playerName: "Gasti", carSkin: "5" },
+    // (the tabs share their storage: the host's car select takes the guest's car, which it
+    // races in its colours too)
+    {
+      playerName: "Hosti",
+      carColors: JSON.stringify({
+        [HOST_TYPE]: RED_FIRST,
+        [GUEST_TYPE]: RED_FIRST,
+      }),
+    },
+    {
+      playerName: "Gasti",
+      carColors: JSON.stringify({ [GUEST_TYPE]: BLUE_SECOND }),
+    },
   );
   await advanceBoth(both[0], both[1], 5);
   const cars = (page) =>
@@ -1376,8 +1392,8 @@ test("each game names the cars after their players and paints them as chosen, a 
     return carStats.names[game.carTypes[2]];
   });
   const expected = [
-    { name: "Hosti", skin: 1, ownBody: true },
-    { name: "Gasti", skin: 5, ownBody: true },
+    { name: "Hosti", skin: RED_FIRST, ownBody: true },
+    { name: "Gasti", skin: BLUE_SECOND, ownBody: true },
     { name: botCar, skin: 0, ownBody: false },
   ];
   expect(await cars(hostPage)).toEqual(expected);
@@ -1447,14 +1463,31 @@ test("the lobby shows each player's name and paint, and a name set in the option
   expect(
     await guestPage.evaluate(() => localStorage.getItem("playerName")),
   ).toBe("Lobbi");
-  await guestPage.getByLabel("Your paint").selectOption("Green");
+  // (colours chosen in the car select's palettes go to the room with its OK)
+  await guestPage.locator("#lobbyCar").click();
+  await guest.advanceUntil(PHASE.carSelect);
+  // (as its OK does: back to the menu, the lobby taking the car and colours)
+  await guestPage.evaluate((mainMenu) => {
+    const { game, menu } = window.gameState;
+    menu.lobbyCar.colors[game.carTypes[0]] = [[0.33, 1, 0.5], null];
+    menu.lobbyCar.chosen = true;
+    menu.lobbyCar.done = true;
+    game.phase = mainMenu;
+  }, PHASE.mainMenu);
+  await guest.advance(2);
+  await hostPage.waitForTimeout(DELIVERY_MS);
   await host.advance(2);
   await expect(hostPage.locator("#multiplayerPlayers")).toContainText(
-    "in green",
+    "in own colours",
   );
+  expect(
+    await guestPage.evaluate(() => localStorage.getItem("carColors")),
+  ).toBe(JSON.stringify({ [GUEST_TYPE]: [[0.33, 1, 0.5], null] }));
   // (a name from the options goes to the room)
   await guestPage.getByRole("button", { name: "Back" }).click();
   await guestPage.locator("#menuOptions").click();
+  // (the name under the options' Multiplayer tab)
+  await guestPage.locator("#optionsTabMultiplayer").click();
   await guestPage.locator("#playerName").fill("Gasti");
   await guestPage.locator("#playerName").press("Enter");
   await guestPage.locator("#playerName").blur();

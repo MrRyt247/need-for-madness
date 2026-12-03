@@ -10,7 +10,7 @@ import { hslToRgb, rgbToHsl } from "../ui/color.js";
 import { images } from "../ui/images.js";
 import { skinOf } from "../net/roomCars.js";
 import { gl, keepDamageTexture } from "./renderer.js";
-import { paint, paintPixels } from "./skins.js";
+import { paint, paintPixels, skinKey } from "./skins.js";
 import {
   carModels,
   carTextures,
@@ -99,7 +99,7 @@ const menuCarTexture = (type, skin) =>
       pixels[p + 2] = 184;
       pixels[p + 3] = 200;
     } else if (skin) {
-      pixels.set(paint(pixels[p], pixels[p + 1], pixels[p + 2], skin), p);
+      pixels.set(paint(pixels[p], pixels[p + 1], pixels[p + 2], skin, type), p);
     }
   }).texture;
 
@@ -111,16 +111,29 @@ export function menuCarTextures() {
   }
 }
 
-// the menu textures in the skins, by type and skin, made when first shown (the lobby's)
+// the menu textures in the skins, by type and skin, made when first shown (the lobby's and
+// the car select's). The players' own colours are endless (each step of a palette dragged
+// is one): only the last ones used are kept, the oldest given back to the GPU.
 const skinnedMenuTextures = new Map();
+const MOST_KEPT = 48;
 
 export const skinnedMenuTexture = (type, skin) => {
   if (skin == 0) {
     return carModels[type].texture[0];
   }
-  const key = `${type} ${skin}`;
-  if (!skinnedMenuTextures.has(key)) {
-    skinnedMenuTextures.set(key, menuCarTexture(type, skin));
+  const key = `${type} ${skinKey(skin)}`;
+  if (skinnedMenuTextures.has(key)) {
+    // (used again: the newest)
+    const texture = skinnedMenuTextures.get(key);
+    skinnedMenuTextures.delete(key);
+    skinnedMenuTextures.set(key, texture);
+    return texture;
+  }
+  skinnedMenuTextures.set(key, menuCarTexture(type, skin));
+  if (skinnedMenuTextures.size > MOST_KEPT) {
+    const [oldest, texture] = skinnedMenuTextures.entries().next().value;
+    skinnedMenuTextures.delete(oldest);
+    gl.deleteTexture(texture);
   }
   return skinnedMenuTextures.get(key);
 };
@@ -203,7 +216,12 @@ const makeBody = (c) => {
       // (fixcar makes the race texture of these, the glass kept)
       cleanPixels:
         skin && model.cleanPixels
-          ? paintPixels(Uint8Array.from(model.cleanPixels), skin, isSeeThrough)
+          ? paintPixels(
+              Uint8Array.from(model.cleanPixels),
+              skin,
+              isSeeThrough,
+              car[c].typ,
+            )
           : model.cleanPixels,
     };
     fixcar(c);

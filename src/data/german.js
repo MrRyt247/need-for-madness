@@ -251,7 +251,12 @@ export const GERMAN = {
   "No, pass through": "Nein, durchfahren",
   You: "Du",
   "Your car": "Dein Auto",
-  "Your paint": "Deine Lackierung",
+  // the lobby's car select: its palettes
+  "1st Colour": "1. Farbe",
+  "2nd Colour": "2. Farbe",
+  Hue: "Farbton",
+  Intensity: "Intensität",
+  "{car} in own colours": "{car} in eigenen Farben",
   "Your team": "Dein Team",
   Ready: "Bereit",
   "Ready!": "Bereit!",

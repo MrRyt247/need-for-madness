@@ -10,8 +10,8 @@ import {
   raceSetup,
 } from "../core/state.js";
 import { carStats } from "../data/carStats.js";
-import { loadSetting, loadText, saveSetting } from "../core/storage.js";
-import { isSkin } from "../render/skins.js";
+import { loadText, saveSetting } from "../core/storage.js";
+import { colorsSkin, isColors, isSkin } from "../render/skins.js";
 import { menu } from "../screens/menuState.js";
 
 export const MOST_NAME_CHARACTERS = 16;
@@ -35,11 +35,38 @@ export const cleanName = (text) =>
         .slice(0, MOST_NAME_CHARACTERS)
     : "";
 
-// the name this game's player goes by in rooms, the skin of its car there, and the team
-// it chose in the lobby (null: whichever its place gives, see teamsOf)
+// The colours the player gave its cars in the lobby's car select (see render/skins.js), by
+// car type: only the cars it painted, each keeping its colours until they are reset (as
+// a field changed by its user stays so).
+const loadColors = () => {
+  try {
+    const kept = JSON.parse(loadText("carColors") || "{}");
+    const colors = {};
+    for (const [type, skin] of Object.entries(kept ?? {})) {
+      // (isCarType, made below)
+      const known =
+        Number.isInteger(Number(type)) &&
+        Number(type) >= 0 &&
+        Number(type) < carStats.names.length;
+      if (known && isColors(skin)) {
+        colors[type] = skin;
+      }
+    }
+    return colors;
+  } catch {
+    return {};
+  }
+};
+
+// the name this game's player goes by in rooms, the colours it gave its cars, the skin of
+// the car it drives there (its colours, 0 for the car's own), and the team it chose in the
+// lobby (null: whichever its place gives, see teamsOf)
 export const own = {
   name: cleanName(loadText("playerName")),
-  skin: isSkin(loadSetting("carSkin")) ? loadSetting("carSkin") : 0,
+  colors: loadColors(),
+  get skin() {
+    return this.colors[ownCarType()] ?? 0;
+  },
   team: null,
 };
 
@@ -55,11 +82,17 @@ export const setOwnName = (text) => {
   saveSetting("playerName", own.name);
 };
 
-export const setOwnSkin = (skin) => {
-  if (isSkin(skin)) {
-    own.skin = skin;
-    saveSetting("carSkin", skin);
+// The player's colours, by car type: [first, second], each null for the car's own or
+// [hue, saturation, lightness]. A car with both its own is forgotten.
+export const setOwnColors = (byCar) => {
+  own.colors = {};
+  for (const [type, colors] of Object.entries(byCar)) {
+    const skin = colorsSkin(colors);
+    if (skin) {
+      own.colors[type] = skin;
+    }
   }
+  saveSetting("carColors", JSON.stringify(own.colors));
 };
 
 // (a host's race with guests, from the lobby or not, or the lobby's with bots alone; the

@@ -46,6 +46,7 @@ import {
   pulseButtons,
   strokePolygon,
 } from "../ui/widgets.js";
+import { drawColorPalettes } from "./colorPalettes.js";
 import { menu } from "./menuState.js";
 import { SHOWCASE, poseShowcaseCar, showcase } from "./showcase.js";
 
@@ -360,6 +361,12 @@ function drawCarSelect() {
     drawStrengths(type, left, right);
   } else {
     drawUnlockHint(locked);
+  }
+  // (the lobby's player paints the car too: each car its own colours, the car's own until
+  // they are changed)
+  if (menu.lobbyCar) {
+    menu.lobbyCar.colors[type] ??= [null, null];
+    drawColorPalettes(menu.lobbyCar.colors[type], type, left, right);
   }
   if (locked && showcase.motion == SHOWCASE.hovering) {
     drawLockedStand();

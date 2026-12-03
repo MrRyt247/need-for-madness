@@ -9,6 +9,7 @@ import { CAR_TEXTURE, skinnedMenuTexture } from "./generated.js";
 import { MAX_CARS } from "../core/state.js";
 import { LOOK, look } from "./look.js";
 import { newOffscreen } from "./offscreen.js";
+import { skinOfKey } from "./skins.js";
 import { setWorld } from "./renderer.js";
 import { carModels, scene, showcaseWheels } from "./scene.js";
 
@@ -70,12 +71,15 @@ const shownTypes = (canvases) => [
   ...new Set(canvases.map((canvas) => Number(canvas.dataset.car))),
 ];
 
-// the cars shown, each type in each skin once
+// the cars shown, each type in each skin once: [type, skin, the skin's key (data-skin)]
 const shownCars = (canvases) => {
   const keys = new Set(
-    canvases.map(({ dataset }) => `${dataset.car} ${dataset.skin ?? 0}`),
+    canvases.map(({ dataset }) => `${dataset.car} ${dataset.skin ?? "0"}`),
   );
-  return [...keys].map((key) => key.split(" ").map(Number));
+  return [...keys].map((key) => {
+    const [type, skin] = key.split(" ");
+    return [Number(type), skinOfKey(skin), skin];
+  });
 };
 
 const previewsIn = (root) => [
@@ -130,12 +134,12 @@ export const drawCarPreviews = () => {
     }
   });
   offscreen.read(cars.length);
-  cars.forEach(([type, skin], i) => {
+  cars.forEach(([type, , key], i) => {
     offscreen.copyTile(
       i,
       canvases.filter(
         ({ dataset }) =>
-          Number(dataset.car) == type && Number(dataset.skin ?? 0) == skin,
+          Number(dataset.car) == type && (dataset.skin ?? "0") == key,
       ),
     );
   });

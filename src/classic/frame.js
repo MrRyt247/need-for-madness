@@ -18,7 +18,7 @@ import { canvas3D } from "../render/renderer.js";
 import { scene } from "../render/scene.js";
 import { PIECE_FILES } from "../loading/assets.js";
 import { skinOf } from "../net/roomCars.js";
-import { SKINS, paint } from "../render/skins.js";
+import { isColors, paint, paintPolygon, skinKey } from "../render/skins.js";
 import { bodyDamage } from "../race/physics.js";
 import { recording } from "../race/recording.js";
 import { flushBatch, setPixelSize, startBatch } from "./batch.js";
@@ -287,11 +287,15 @@ export const unstretched = (c, matrix) => {
   return matrix;
 };
 
-// A model's paint, but its windows, in the skin's colours (see render/skins.js).
-const paintRad = (rad, skin) => {
+// A model's paint, but its windows, in the skin's colours (see render/skins.js): a
+// player's own colours on the polygons in the car's first and second colour, as the
+// original painted them.
+const paintRad = (rad, skin, type) => {
   for (const poly of rad.polys) {
     if (poly.glass == 0) {
-      poly.color = paint(...poly.color, skin);
+      poly.color = isColors(skin)
+        ? (paintPolygon(poly.color, type, skin) ?? poly.color)
+        : paint(...poly.color, skin);
     }
   }
   tintModel(rad, () => 0);
@@ -302,17 +306,17 @@ const paintRad = (rad, skin) => {
 const carObject = (c, instance, type, skin = 0) => {
   const file = CAR_FILES[type];
   if (
-    (carModels[c]?.file != file || carModels[c].skin != skin) &&
+    (carModels[c]?.file != file || carModels[c].skin != skinKey(skin)) &&
     models.has(file)
   ) {
     const rad = structuredClone(models.get(file));
     if (skin) {
-      paintRad(rad, skin);
+      paintRad(rad, skin, type);
     }
     for (const hit of c < game.carCount ? (hits[c] ?? []) : []) {
       dentClassic(rad, hit);
     }
-    carModels[c] = { file, skin, rad };
+    carModels[c] = { file, skin: skinKey(skin), rad };
   }
   const rad = carModels[c]?.rad;
   return (
@@ -452,16 +456,17 @@ export const classicGroundOf = (type) => models.get(CAR_FILES[type])?.grat ?? 0;
 
 // A car shown on its own (the car select, a car unlocked): its shadow right below its
 // wheels, or on a floor at groundAt (our y), in the classic menus (menuFloor) in the
-// original's menu shadow colour.
+// original's menu shadow colour; in skin (the lobby's car select: the colours chosen).
 export const drawClassicCar = (
   instance,
   type,
   groundAt = null,
   menuFloor = groundAt !== null,
+  skin = 0,
 ) => {
   // in the menus, as before any stage: no stage's colours on the car
   startFrame(NO_STAGE);
-  const object = carObject(game.carCount, instance, type);
+  const object = carObject(game.carCount, instance, type, skin);
   if (object) {
     object.shadowBelow = groundAt === null;
     object.groundAt = groundAt;
@@ -471,11 +476,19 @@ export const drawClassicCar = (
   medium.menuShadow = null;
 };
 
+// the copies of the lobby's cards, by type and skin (skinKey): their slots, after the cars
+// of any race and the car select's
+const previewSlots = new Map();
+
 // A car on a card of the lobby (see render/carPreviews.js), w x h into what is bound: each
-// type and skin its own copy of the model, after the cars of any race and the car select's.
+// type and skin its own copy of the model.
 export const drawClassicPreview = (instance, type, skin, w, h) => {
   startFrame(NO_STAGE, w, h);
-  const slot = MAX_CARS + 1 + type * SKINS.length + skin;
+  const key = `${type} ${skinKey(skin)}`;
+  if (!previewSlots.has(key)) {
+    previewSlots.set(key, MAX_CARS + 1 + previewSlots.size);
+  }
+  const slot = previewSlots.get(key);
   const object = carObject(slot, instance, type, skin);
   if (object) {
     object.shadowBelow = true;
